@@ -9,7 +9,6 @@
     "id",
     "script",
     "name",
-    "patience",
     "params",
     "phases",
     "lines",
@@ -32,11 +31,6 @@
     "name": {
       "type": "string",
       "description": "i18n key."
-    },
-    "patience": {
-      "type": "number",
-      "minimum": 1,
-      "description": "The boss's Nervi bar."
     },
     "music": {
       "type": "string"
@@ -71,37 +65,45 @@
     "phases": {
       "type": "array",
       "minItems": 1,
+      "description": "Phases by race progress (0 = start, 1 = tram stop).",
       "items": {
         "type": "object",
         "required": [
-          "until",
-          "speed",
-          "amp"
+          "from",
+          "attackEvery",
+          "attacks"
         ],
         "additionalProperties": false,
         "properties": {
-          "until": {
+          "from": {
             "type": "number",
             "minimum": 0,
-            "description": "Phase lasts while patience is above this."
+            "maximum": 1
           },
-          "speed": {
-            "type": "number"
-          },
-          "amp": {
-            "type": "number"
-          },
-          "pooEvery": {
+          "attackEvery": {
             "type": "array",
             "minItems": 2,
             "maxItems": 2,
             "items": {
               "type": "number",
-              "minimum": 0.5
+              "minimum": 0.3
             }
           },
-          "web": {
-            "type": "boolean"
+          "attacks": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "enum": [
+                "poo",
+                "leash",
+                "dog"
+              ]
+            }
+          },
+          "leashSpan": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 6
           }
         }
       }

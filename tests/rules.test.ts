@@ -1,109 +1,120 @@
 import { describe, expect, it } from 'vitest';
-import { World } from '../src/sim/world';
-import { simContent } from '../src/content/registry';
-import { START_X, testLevel, withHazard } from './helpers';
+import { RAGE_MAX } from '../src/sim/world';
+import { rowD, run, runTo, testWorld } from './helpers';
 
-const idle = { mx: 0, my: 0 };
+// The player starts in lane 1 (the sidewalk). Lanes: 0 shops, 1 sidewalk, 2 parking, 3 bike, 4 tram.
 
-function walk(w: World, ticks: number, input = idle) {
-  for (let i = 0; i < ticks && !w.ended; i++) w.step(input);
-}
-
-describe('rules', () => {
-  it('stepping in poo dirties your shoes (or brings luck with the left foot)', () => {
-    const w = new World(testLevel([{ at: 150, hazard: 'poo', x: START_X }]), simContent, 1);
-    walk(w, 200);
-    expect(w.stats.poo).toBe(1);
-    expect(w.shoes).toBe(75);
+describe('lane runner rules', () => {
+  it('runs forward by itself', () => {
+    const w = run(testWorld(['.....']), 2);
+    expect(w.player.d).toBeGreaterThan(250);
   });
 
-  it('hopping clears poo', () => {
-    const w = new World(testLevel([{ at: 150, hazard: 'poo', x: START_X }]), simContent, 1);
-    while (w.player.d < 150 - 26) w.step(idle);
-    w.step({ ...idle, hop: true });
-    walk(w, 40);
-    expect(w.stats.poo).toBe(0);
-    expect(w.shoes).toBe(100);
+  it('coins in your lane are collected', () => {
+    const w = run(testWorld(['.o...', '.o...', '.o...']), 4);
+    expect(w.coins).toBe(3);
   });
 
-  it('you can steal an umbrella and karma remembers', () => {
-    const hz = withHazard('umbrellaStand', { params: { noticeChance: 0 } });
-    const w = new World(testLevel([{ at: 40, hazard: 'umbrellaStand', x: START_X }]), { ...simContent, hazards: hz }, 3);
-    walk(w, 20);
-    expect(w.stealable).toBeDefined();
-    w.step({ ...idle, umbrella: true });
-    expect(w.player.umbrellas).toBe(1);
-    expect(w.karma).toBe(1);
+  it('a parked car in your lane: crash', () => {
+    const w = run(testWorld(['.C...']), 4);
+    expect(w.stats.crashes).toBe(1);
+    expect(w.nerves).toBe(80);
+  });
+
+  it('...switch lane and you pass it', () => {
+    const w = testWorld(['.C...']);
+    w.step({ right: true });
+    run(w, 4);
+    expect(w.player.lane).toBe(2);
+    expect(w.stats.crashes).toBe(0);
+  });
+
+  it('you cannot jump over a car', () => {
+    const w = testWorld(['.C...']);
+    runTo(w, rowD(0, 1), 40);
+    w.step({ jump: true });
+    run(w, 3);
+    expect(w.stats.crashes).toBe(1);
+  });
+
+  it('jumping clears poo; not jumping does not', () => {
+    const dirty = run(testWorld(['.P...']), 4);
+    expect(dirty.stats.poo).toBe(1);
+    const clean = testWorld(['.P...']);
+    runTo(clean, rowD(0, 1), 40);
+    clean.step({ jump: true });
+    run(clean, 3);
+    expect(clean.stats.poo).toBe(0);
+    expect(clean.shoes).toBe(100);
+  });
+
+  it('a car parked across two lanes blocks both', () => {
+    const w = testWorld(['X....']);
+    w.step({ left: true }); // lane 0, still covered
+    run(w, 4);
+    expect(w.stats.crashes).toBe(1);
+  });
+
+  it('running through an umbrella stand steals an umbrella, which then blocks the mop bucket', () => {
+    const w = testWorld(['B....', '.....', '.....', '.....', '.....', 'U....'], { hazards: { umbrellaStand: { params: { noticeChance: 0 } } } });
+    w.step({ left: true });
+    run(w, 6);
     expect(w.stats.umbrellas).toBe(1);
-    expect(w.stealable).toBeUndefined();
-  });
-
-  it('getting caught stealing costs nerves and no umbrella', () => {
-    const hz = withHazard('umbrellaStand', { params: { noticeChance: 1 } });
-    const w = new World(testLevel([{ at: 40, hazard: 'umbrellaStand', x: START_X }]), { ...simContent, hazards: hz }, 3);
-    walk(w, 20);
-    w.step({ ...idle, umbrella: true });
+    expect(w.karma).toBe(1);
+    expect(w.stats.splashes).toBe(0);
     expect(w.player.umbrellas).toBe(0);
-    expect(w.nerves).toBe(85);
-    expect(w.events.some((e) => e.type === 'caught')).toBe(true);
   });
 
-  it('an open umbrella blocks the mop bucket', () => {
-    const hz = withHazard('umbrellaStand', { params: { noticeChance: 0 } });
-    const lvl = testLevel([
-      { at: 40, hazard: 'umbrellaStand', x: START_X },
-      { at: 400, hazard: 'bucket', x: 56 },
-    ]);
-    const w = new World(lvl, { ...simContent, hazards: hz }, 5);
-    walk(w, 20);
-    w.step({ ...idle, umbrella: true }); // steal
-    while (w.player.d < 400 - 150) w.step({ mx: -1, my: 0 }); // hug the wall, into the splash zone
-    w.step({ mx: -1, my: 0, umbrella: true }); // open it
-    walk(w, 200, { mx: -1, my: 0 });
-    expect(w.stats.splashes).toBe(0);
-    expect(w.shoes).toBe(100);
+  it('the bucket gets you along the shopfronts; the sidewalk is safe', () => {
+    const wet = testWorld(['B....']);
+    wet.step({ left: true });
+    run(wet, 4);
+    expect(wet.stats.splashes).toBe(1);
+    const dry = run(testWorld(['B....']), 4);
+    expect(dry.stats.splashes).toBe(0);
   });
 
-  it('the bucket gets you if you walk along the wall unprotected', () => {
-    const w = new World(testLevel([{ at: 300, hazard: 'bucket', x: 56 }]), simContent, 5);
-    walk(w, 60 * 10, { mx: -1, my: 0 });
-    expect(w.stats.splashes).toBe(1);
+  it('the tram flattens you on the tracks and ignores you elsewhere', () => {
+    const onTracks = testWorld(['....T']);
+    for (let i = 0; i < 3; i++) onTracks.step({ right: true }), onTracks.step({});
+    run(onTracks, 6);
+    expect(onTracks.player.lane).toBe(4);
+    expect(onTracks.stats.hits).toBe(1);
+    const safe = run(testWorld(['....T']), 6);
+    expect(safe.stats.hits).toBe(0);
   });
 
-  it('...but stepping away from the wall dodges it', () => {
-    const w = new World(testLevel([{ at: 300, hazard: 'bucket', x: 56 }]), simContent, 5);
-    walk(w, 60 * 10, { mx: 1, my: 0 });
-    expect(w.stats.splashes).toBe(0);
+  it('getting hurt fills the rage meter; a full meter clears the cars ahead', () => {
+    const w = testWorld(['.C...', '.....', '.....', '.....', '.....', '.P...']);
+    run(w, 2.6);
+    expect(w.rage).toBeGreaterThan(0);
+    w.rage = RAGE_MAX;
+    runTo(w, rowD(0, 6), 200);
+    w.step({ rage: true });
+    expect(w.rage).toBe(0);
+    run(w, 3);
+    expect(w.stats.crashes).toBe(0);
   });
 
-  it('a stare freezes the incoming aznaram', () => {
-    const w = new World(testLevel([{ at: 600, hazard: 'aznaram', lane: 'sidewalk' }]), simContent, 9);
-    while (!w.entities.some((e) => e.state === 'telegraph')) w.step(idle);
-    w.step({ ...idle, stare: true });
-    expect(w.events.some((e) => e.type === 'frozen')).toBe(true);
-    expect(w.entities.find((e) => e.def.id === 'aznaram')!.frozen).toBeGreaterThan(0);
+  it('the tram does not care about your complaints', () => {
+    const w = testWorld(['....T']);
+    run(w, 1);
+    w.rage = RAGE_MAX;
+    w.step({ rage: true });
+    expect(w.events.some((e) => e.type === 'tramIgnores')).toBe(true);
   });
 
-  it('standing still in the aznaram lane gets you run over; complaining deflects him', () => {
-    const run = (complain: boolean) => {
-      const w = new World(testLevel([{ at: 600, hazard: 'aznaram', lane: 'sidewalk' }]), simContent, 9);
-      for (let i = 0; i < 600; i++) {
-        const e = w.entities.find((x) => x.def.id === 'aznaram');
-        const close = !!e && e.state === 'active' && e.d - w.player.d < 90;
-        w.step({ mx: 0, my: -1, complain: complain && close });
-      }
-      return w;
-    };
-    expect(run(false).stats.hits).toBe(1);
-    expect(run(true).stats.hits).toBe(0);
+  it('crashing costs time; a clean run arrives', () => {
+    const clean = run(testWorld(['.....'], { level: { length: 2000 } }), 30);
+    expect(clean.ended).toBe('arrived');
+    const crashy = testWorld(['.C...', '.C...', '.C...', '.C...'], { level: { length: 2000 } });
+    run(crashy, 30);
+    expect(crashy.penaltyMinutes).toBeGreaterThan(0);
   });
 
-  it('dawdling makes you late; walking makes you arrive', () => {
-    const slow = new World(testLevel([]), simContent, 1);
-    walk(slow, 60 * 200, { mx: 0, my: -1 });
-    expect(slow.ended).toBe('late');
-    const fast = new World(testLevel([]), simContent, 1);
-    walk(fast, 60 * 200, { mx: 0, my: 1 });
-    expect(fast.ended).toBe('arrived');
+  it('dawdling is impossible, but getting stunned all day makes you late', () => {
+    const w = testWorld(['.....'], { level: { length: 100000 } });
+    run(w, 200);
+    expect(w.ended).toBe('late');
   });
 });

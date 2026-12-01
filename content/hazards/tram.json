@@ -1,0 +1,35 @@
+{
+  "$schema": "../../schemas/hazard.schema.json",
+  "id": "tram",
+  "name": "hazard.tram.name",
+  "label": "hazard.tram.label",
+  "behaviour": "charger",
+  "damageType": "body",
+  "size": {
+    "w": 60,
+    "h": 136
+  },
+  "color": "#F2C230",
+  "sprite": "tram",
+  "effects": {
+    "nerves": -40,
+    "time": 2,
+    "stun": 1.2,
+    "rage": 30
+  },
+  "params": {
+    "speed": 430,
+    "telegraph": 1.5,
+    "triggerAhead": 780,
+    "unblastable": 1
+  },
+  "lines": {
+    "onSpawn": [
+      "radio.tram.1",
+      "radio.tram.2"
+    ]
+  },
+  "authors": [
+    "Milano da Schivare team"
+  ]
+}

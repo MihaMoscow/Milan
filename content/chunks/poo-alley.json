@@ -1,0 +1,16 @@
+{
+  "$schema": "../../schemas/chunk.schema.json",
+  "id": "poo-alley",
+  "difficulty": 1,
+  "weight": 3,
+  "rows": [
+    ".P...",
+    "...P.",
+    ".P.o.",
+    "...o.",
+    "P..o."
+  ],
+  "authors": [
+    "Milano da Schivare team"
+  ]
+}

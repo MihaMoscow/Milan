@@ -1,44 +1,39 @@
 /**
- * The deterministic game simulation. No Phaser, no DOM, no Math.random, no clock:
- * it advances in fixed steps from (level, hazards, seed, inputs) only.
- * Renderers read its state; they never change it.
+ * The deterministic game simulation: a lane runner.
  *
- * Coordinates: x = pixels across the street (0..390, left = building wall).
- *              d = distance walked from home in pixels (grows towards the office).
+ * No Phaser, no DOM, no Math.random, no clock: it advances in fixed steps from
+ * (level, content, seed, inputs) only. Renderers read its state; they never change it.
+ *
+ * Coordinates: lanes 0..N-1 from the shopfronts (left) to the tram tracks (right);
+ *              x = pixels across the screen (0..390);
+ *              d = distance run from home in pixels (grows towards the office).
  */
-import type { Effects, HazardDef, LevelDef, SimContent } from '../content/types';
+import type { ChunkDef, Effects, HazardDef, LevelDef, SimContent } from '../content/types';
 import { Rng } from './rng';
-import { SciuraBoss, type BossHost } from './bosses/sciura';
+import { SciuraRace, type RaceHost } from './bosses/sciura';
 
 export const DT = 1 / 60;
 export const PLAYER_W = 22;
 export const PLAYER_H = 30;
-export const STEP_LENGTH = 26;
 /** Ground hazards only touch your feet. */
 export const FEET_H = 8;
-const ACTIVATE_AHEAD = 700;
-const DESPAWN_BEHIND = 400;
-export const HOP_TIME = 0.6;
-export const HOP_COOLDOWN = 0.9;
-const STARE_TIME = 2;
-export const STARE_COOLDOWN = 6;
-const STARE_RANGE = 560;
-const COMPLAIN_COST = 10;
-export const COMPLAIN_COOLDOWN = 3;
-export const COMPLAIN_RADIUS = 120;
-const SHIELD_TIME = 3;
-const HURRY_NERVE_DRAIN = 2;
+export const STEP_LENGTH = 26;
+export const STREET_X0 = 20;
+export const STREET_W = 370;
+export const JUMP_TIME = 0.6;
+export const LANE_SWITCH_TIME = 0.13;
+export const RAGE_MAX = 100;
+export const BLAST_RANGE = 340;
+const ACTIVATE_AHEAD = 900;
+const DESPAWN_BEHIND = 300;
+const START_OFFSET = 380;
 
 export interface InputFrame {
-  /** -1 (left) .. 1 (right) */
-  mx: number;
-  /** -1 (slow down) .. 1 (hurry) */
-  my: number;
-  hop?: boolean;
-  stare?: boolean;
-  complain?: boolean;
-  /** Contextual: steals from a nearby umbrella stand, otherwise opens an umbrella. */
-  umbrella?: boolean;
+  left?: boolean;
+  right?: boolean;
+  jump?: boolean;
+  /** Unleash the complaint (only works with a full rage meter). */
+  rage?: boolean;
 }
 
 export type EntityState = 'idle' | 'telegraph' | 'active' | 'deflected' | 'done';
@@ -46,25 +41,23 @@ export type EntityState = 'idle' | 'telegraph' | 'active' | 'deflected' | 'done'
 export interface Entity {
   id: number;
   def: HazardDef;
+  /** Leftmost lane it covers. */
+  lane: number;
+  span: number;
   x: number;
   d: number;
   state: EntityState;
-  /** Countdown for the current state. */
   t: number;
-  /** Seconds left frozen by a stare. */
-  frozen: number;
   vx: number;
   vd: number;
   hit: boolean;
   passed: boolean;
-  laneFrom: number;
-  laneTo: number;
 }
 
 export type EventType =
-  | 'narrate' | 'hit' | 'nearMiss' | 'luck' | 'blocked' | 'stolen' | 'caught'
-  | 'frozen' | 'noTarget' | 'complain' | 'hop' | 'umbrella'
-  | 'trip' | 'bossStart' | 'bossChat' | 'bossHit' | 'bossDown' | 'bossGone';
+  | 'narrate' | 'hit' | 'crash' | 'nearMiss' | 'luck' | 'blocked' | 'stolen' | 'caught' | 'coin'
+  | 'jump' | 'lane' | 'umbrella' | 'rageReady' | 'blast' | 'tramIgnores'
+  | 'bossStart' | 'shove' | 'stumble' | 'raceWon' | 'raceLost';
 
 export interface GameEvent {
   type: EventType;
@@ -80,86 +73,100 @@ export interface Stats {
   poo: number;
   leftFoot: number;
   nearMisses: number;
+  crashes: number;
   hits: number;
   splashes: number;
   umbrellas: number;
-  complaints: number;
-  stares: number;
-  trips: number;
-  boss: number;
+  rages: number;
+  coins: number;
+  shoves: number;
+  race: number;
 }
 
 interface QueuedSpawn {
   at: number;
   def: HazardDef;
-  x: number;
-  laneFrom: number;
-  laneTo: number;
+  lane: number;
+  span: number;
+  order: number;
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
-export class World implements BossHost {
+export class World implements RaceHost {
   readonly rng: Rng;
+  readonly hazards: Map<string, HazardDef>;
+  readonly laneCount: number;
+  readonly laneW: number;
   tick = 0;
   /** Real seconds simulated. */
   time = 0;
   penaltyMinutes = 0;
-  player = { x: 0, d: 0, speed: 0, hop: 0, hopCd: 0, stun: 0, skid: 0, shield: 0, umbrellas: 0 };
+  player = { lane: 1, x: 0, d: 0, speed: 0, jump: 0, stun: 0, umbrellas: 0 };
   shoes = 100;
   nerves = 100;
+  rage = 0;
+  coins = 0;
   bonus = 0;
   karma = 0;
-  cooldowns = { stare: 0, complain: 0 };
   entities: Entity[] = [];
   /** Events produced by the last step only. */
   events: GameEvent[] = [];
-  stats: Stats = { poo: 0, leftFoot: 0, nearMisses: 0, hits: 0, splashes: 0, umbrellas: 0, complaints: 0, stares: 0, trips: 0, boss: 0 };
-  /** The active boss, while the fight (including intro/outro) is on. */
-  boss: SciuraBoss | null = null;
-  private bossDone = false;
-  private nextIdle = Infinity;
+  stats: Stats = { poo: 0, leftFoot: 0, nearMisses: 0, crashes: 0, hits: 0, splashes: 0, umbrellas: 0, rages: 0, coins: 0, shoves: 0, race: 0 };
   ended: EndReason | null = null;
   /** After the run: did karma catch up with you (your umbrella got stolen)? */
   karmaStruck: boolean | null = null;
+  /** The boss race, while it's on. */
+  race: SciuraRace | null = null;
+  /** Seconds left of the tram ride after winning the race. */
+  riding = 0;
+  /** Distances of zebra crossings (decoration placed by chunks). */
+  readonly crosswalks: number[] = [];
   /** Every input frame, for replays / ghosts / multiplayer. */
   readonly inputs: InputFrame[] = [];
 
+  private raceDone = false;
   private readonly queue: QueuedSpawn[] = [];
   private qi = 0;
   private nextId = 1;
-  readonly walkMin: number;
-  readonly walkMax: number;
-
-  readonly hazards: Map<string, HazardDef>;
+  private nextIdle = Infinity;
 
   constructor(
     readonly level: LevelDef,
     readonly content: SimContent,
     readonly seed: number,
-    /** Dev/testing only: start the walk at this distance (skips earlier spawns). */
+    /** Dev/testing only: start the run at this distance (skips earlier spawns). */
     opts: { startAt?: number } = {},
   ) {
     this.hazards = content.hazards;
     this.rng = new Rng(seed);
+    this.laneCount = level.lanes.length;
+    this.laneW = STREET_W / this.laneCount;
     if (level.boss && !content.bosses.has(level.boss.id)) throw new Error(`Level ${level.id}: unknown boss "${level.boss.id}"`);
-    const walk = level.lanes.filter((l) => l.walkable);
-    this.walkMin = Math.min(...walk.map((l) => l.from));
-    this.walkMax = Math.max(...walk.map((l) => l.to));
-    const sidewalk = level.lanes.find((l) => l.id === 'sidewalk') ?? walk[0];
-    this.player.x = (sidewalk.from + sidewalk.to) / 2;
-    this.player.speed = level.speeds.base;
-    this.buildQueue();
+    this.player.x = this.laneX(1);
+    this.player.speed = level.speed.start;
+    this.buildStreet();
     if (opts.startAt) {
       this.player.d = opts.startAt;
-      while (this.qi < this.queue.length && this.queue[this.qi].at < opts.startAt) this.qi++;
+      while (this.qi < this.queue.length && this.queue[this.qi].at < opts.startAt + 200) this.qi++;
     }
     this.narrate(level.narration?.start);
     this.scheduleIdle(6);
   }
 
-  // ---------- derived state ----------
+  // ---------- geometry & derived state ----------
 
+  laneX(lane: number): number {
+    return STREET_X0 + this.laneW * (lane + 0.5);
+  }
+  /** Centre x of an entity covering `span` lanes from `lane`. */
+  spanX(lane: number, span: number): number {
+    return (this.laneX(lane) + this.laneX(lane + span - 1)) / 2;
+  }
+  get baseSpeed(): number {
+    const s = this.level.speed;
+    return Math.min(s.max, s.start + s.accel * this.time);
+  }
   get clock(): number {
     return this.level.startClock + this.time / this.level.secondsPerMinute + this.penaltyMinutes;
   }
@@ -172,28 +179,22 @@ export class World implements BossHost {
     return clamp(this.player.d / this.level.length, 0, 1);
   }
   get score(): number {
-    return Math.floor(this.player.d / 10) + this.bonus;
-  }
-  /** The distance the camera centres on: the player, or the boss arena while fighting. */
-  get cameraD(): number {
-    return this.boss ? this.boss.arenaD : this.player.d;
+    return Math.floor(this.player.d / 10) + this.coins * 10 + this.bonus;
   }
   get airborne(): boolean {
-    return this.player.hop > 0;
+    return this.player.jump > 0;
+  }
+  get cameraD(): number {
+    return this.player.d;
   }
   /** Which foot is down right now. Poo + left foot = luck. */
   get foot(): 'left' | 'right' {
     return Math.floor(this.player.d / STEP_LENGTH) % 2 === 1 ? 'left' : 'right';
   }
-  /** An umbrella stand within reach, if any — the UI turns the umbrella button into STEAL. */
-  get stealable(): Entity | undefined {
-    return this.entities.find(
-      (e) =>
-        e.def.behaviour === 'stand' &&
-        e.state === 'idle' &&
-        Math.abs(e.x - this.player.x) < (e.def.params?.reach ?? 34) + PLAYER_W / 2 &&
-        Math.abs(e.d - this.player.d) < (e.def.params?.reach ?? 34) + PLAYER_H / 2,
-    );
+  /** Where the boss race ends (the tram stop), if this level has one. */
+  get raceStopD(): number | null {
+    const lb = this.level.boss;
+    return lb ? lb.at + (this.content.bosses.get(lb.id)!.params.raceLength ?? 2800) : null;
   }
 
   // ---------- main step ----------
@@ -205,177 +206,208 @@ export class World implements BossHost {
     this.tick++;
     this.time += DT;
 
+    if (this.riding > 0) {
+      this.riding -= DT;
+      this.player.d += 520 * DT;
+      if (this.riding <= 0) this.player.d = this.level.length;
+      this.checkEnd();
+      return;
+    }
+
     this.updateTimers();
     this.handleActions(input);
-    this.movePlayer(input);
-    this.updateBoss();
+    this.movePlayer();
+    this.updateRace();
     this.updateIdle();
     this.activateSpawns();
     for (const e of this.entities) this.updateEntity(e);
-    this.entities = this.entities.filter((e) => e.d > this.player.d - DESPAWN_BEHIND && e.x > -100 && e.x < 500);
+    this.entities = this.entities.filter((e) => e.d > this.player.d - DESPAWN_BEHIND && e.d < this.player.d + 2000 && e.x > -150 && e.x < 540);
     this.checkEnd();
   }
 
-  // ---------- internals ----------
+  // ---------- street building ----------
 
-  private buildQueue(): void {
+  private buildStreet(): void {
     const lv = this.level;
-    const laneOf = (id?: string) => lv.lanes.find((l) => l.id === id);
-    const items: (QueuedSpawn & { order: number })[] = [];
+    const { rowSpacing: rs, gapRows } = lv.chunks;
+    const all = [...this.content.chunks.values()];
+    const pool = lv.chunks.pool === 'all' ? all.filter((c) => c.difficulty > 0) : lv.chunks.pool.map((id) => this.chunk(id));
+    const lb = lv.boss;
+    const skipFrom = lb ? lb.at - 150 : Infinity;
+    const skipTo = this.raceStopD !== null ? this.raceStopD + 250 : -Infinity;
+    const ref = lb ? lb.at : lv.length;
+    const end = lv.length - 250;
     let order = 0;
-    const add = (at: number, hazardId: string, x: number | undefined, laneId: string | undefined) => {
-      const def = this.hazards.get(hazardId);
-      if (!def) throw new Error(`Level ${lv.id}: unknown hazard "${hazardId}"`);
-      const lane = laneOf(laneId);
-      const from = lane ? lane.from : 0;
-      const to = lane ? lane.to : 390;
-      const half = def.size.w / 2;
-      const px = x ?? this.rng.range(from + half, Math.max(from + half, to - half));
-      items.push({ at, def, x: px, laneFrom: from, laneTo: to, order: order++ });
-    };
-    for (const s of lv.spawns) add(s.at, s.hazard, s.x, s.lane);
-    for (const r of lv.random ?? []) {
-      const end = r.to ?? lv.length;
-      let d = (r.from ?? 0) + this.rng.range(r.every[0], r.every[1]);
-      while (d <= end) {
-        add(d, r.hazard, undefined, r.lane);
-        d += this.rng.range(r.every[0], r.every[1]);
+    let d = START_OFFSET;
+
+    const place = (c: ChunkDef) => {
+      const n = c.rows.length;
+      c.rows.forEach((raw, r) => {
+        const rowD = d + (n - 1 - r) * rs;
+        const cross = raw.startsWith('=');
+        const row = cross ? raw.slice(1) : raw;
+        if (cross) this.crosswalks.push(rowD);
+        for (let lane = 0; lane < row.length && lane < this.laneCount; lane++) {
+          const cell = this.content.legend[row[lane]];
+          if (!cell) continue;
+          const def = this.hazards.get(cell.hazard);
+          if (!def) throw new Error(`Chunk ${c.id}: unknown hazard "${cell.hazard}"`);
+          this.queue.push({ at: rowD, def, lane, span: cell.span ?? 1, order: order++ });
+        }
+      });
+      d += n * rs;
+      // Empty rows between chunks get fillers: parked cars everywhere, coins on the tram tracks.
+      const gaps = Math.round(this.rng.range(gapRows[0], gapRows[1]));
+      for (let g = 0; g < gaps; g++) {
+        const gd = d + g * rs + rs / 2;
+        let solidPlaced = false;
+        for (const f of lv.chunks.fillers ?? []) {
+          if (f.lane >= this.laneCount || !this.rng.chance(f.chance) || (f.solid && solidPlaced)) continue;
+          const def = this.hazards.get(f.hazard);
+          if (!def) throw new Error(`Level ${lv.id}: unknown filler hazard "${f.hazard}"`);
+          if (f.solid) solidPlaced = true;
+          this.queue.push({ at: gd, def, lane: f.lane, span: 1, order: order++ });
+        }
       }
+      d += gaps * rs;
+    };
+
+    for (const id of lv.chunks.start ?? []) place(this.chunk(id));
+    while (d < end) {
+      const cap = Math.min(3, 1 + Math.floor((3 * d) / ref));
+      const candidates = pool.filter((c) => c.difficulty <= cap);
+      const c = this.pickWeighted(candidates.length ? candidates : pool);
+      const len = c.rows.length * rs;
+      if (d + len > skipFrom && d < skipTo) {
+        d = skipTo;
+        continue;
+      }
+      if (d + len > end) break;
+      place(c);
     }
-    items.sort((a, b) => a.at - b.at || a.order - b.order);
-    this.queue.push(...items);
+    this.queue.sort((a, b) => a.at - b.at || a.order - b.order);
+  }
+
+  private chunk(id: string): ChunkDef {
+    const c = this.content.chunks.get(id);
+    if (!c) throw new Error(`Level ${this.level.id}: unknown chunk "${id}"`);
+    return c;
+  }
+
+  private pickWeighted(items: ChunkDef[]): ChunkDef {
+    const total = items.reduce((s, c) => s + (c.weight ?? 1), 0);
+    let r = this.rng.range(0, total);
+    for (const c of items) {
+      r -= c.weight ?? 1;
+      if (r <= 0) return c;
+    }
+    return items[items.length - 1];
   }
 
   private activateSpawns(): void {
     while (this.qi < this.queue.length && this.queue[this.qi].at <= this.player.d + ACTIVATE_AHEAD) {
       const q = this.queue[this.qi++];
-      this.entities.push({
-        id: this.nextId++, def: q.def, x: q.x, d: q.at, state: 'idle', t: 0, frozen: 0,
-        vx: 0, vd: 0, hit: false, passed: false, laneFrom: q.laneFrom, laneTo: q.laneTo,
-      });
+      this.addEntity(q.def, q.lane, q.at, q.span);
     }
   }
 
+  private addEntity(def: HazardDef, lane: number, d: number, span = 1): Entity {
+    const e: Entity = {
+      id: this.nextId++, def, lane, span, x: this.spanX(lane, span), d,
+      state: 'idle', t: 0, vx: 0, vd: 0, hit: false, passed: false,
+    };
+    this.entities.push(e);
+    return e;
+  }
+
+  /** Adds a hazard mid-run (the Sciura's dogs and leashes). */
+  spawnHazard(id: string, lane: number, d: number, span = 1): void {
+    const def = this.hazards.get(id);
+    if (def) this.addEntity(def, clamp(lane, 0, this.laneCount - span), d, span);
+  }
+
+  // ---------- player ----------
+
   private updateTimers(): void {
     const p = this.player;
-    p.hop = Math.max(0, p.hop - DT);
-    p.hopCd = Math.max(0, p.hopCd - DT);
+    if (this.level.ragePerSecond) this.applyEffects({ rage: this.level.ragePerSecond * DT });
+    p.jump = Math.max(0, p.jump - DT);
     p.stun = Math.max(0, p.stun - DT);
-    p.shield = Math.max(0, p.shield - DT);
-    this.cooldowns.stare = Math.max(0, this.cooldowns.stare - DT);
-    this.cooldowns.complain = Math.max(0, this.cooldowns.complain - DT);
   }
 
   private handleActions(input: InputFrame): void {
     const p = this.player;
-
-    if (input.hop && p.hop <= 0 && p.hopCd <= 0 && p.stun <= 0) {
-      p.hop = HOP_TIME;
-      p.hopCd = HOP_COOLDOWN;
-      this.emit('hop');
+    if (input.left && p.lane > 0) {
+      p.lane--;
+      this.emit('lane');
     }
-
-    if (input.stare && this.cooldowns.stare <= 0 && this.boss) {
-      if (this.boss.onStare()) {
-        this.cooldowns.stare = STARE_COOLDOWN;
-        this.stats.stares++;
-      }
-    } else if (input.stare && this.cooldowns.stare <= 0) {
-      const target = this.entities
-        .filter(
-          (e) =>
-            (e.def.behaviour === 'charger' || e.def.behaviour === 'splash') &&
-            (e.state === 'telegraph' || e.state === 'active') &&
-            e.d >= p.d - 20 && e.d - p.d <= STARE_RANGE,
-        )
-        .sort((a, b) => a.d - b.d)[0];
-      if (target) {
-        target.frozen = STARE_TIME;
-        this.cooldowns.stare = STARE_COOLDOWN;
-        this.stats.stares++;
-        this.emit('frozen', target.id);
-      } else {
-        this.emit('noTarget');
-      }
+    if (input.right && p.lane < this.laneCount - 1) {
+      p.lane++;
+      this.emit('lane');
     }
-
-    if (input.complain && this.cooldowns.complain <= 0) {
-      this.nerves = clamp(this.nerves - COMPLAIN_COST, 0, 100);
-      this.cooldowns.complain = COMPLAIN_COOLDOWN;
-      this.stats.complaints++;
-      this.emit('complain');
-      for (const e of this.entities) {
-        if (Math.hypot(e.x - p.x, e.d - p.d) > COMPLAIN_RADIUS) continue;
-        if (e.def.behaviour === 'charger' && (e.state === 'telegraph' || e.state === 'active')) {
-          e.state = 'deflected';
-          e.vx = (e.x >= p.x ? 1 : -1) * 420;
-          e.vd = -120;
-          this.emit('blocked', e.id);
-        } else if (e.def.behaviour === 'splash' && e.state === 'telegraph') {
-          e.state = 'done';
-          this.emit('blocked', e.id);
-        }
-      }
-      this.boss?.onComplain();
+    if (input.jump && p.jump <= 0 && p.stun <= 0) {
+      p.jump = JUMP_TIME;
+      this.emit('jump');
     }
-
-    if (input.umbrella) {
-      const stand = this.stealable;
-      if (stand) {
-        this.steal(stand);
-      } else if (p.umbrellas > 0 && p.shield <= 0) {
-        p.umbrellas--;
-        p.shield = SHIELD_TIME;
-        this.emit('umbrella');
-      }
-    }
+    if (input.rage && this.rage >= RAGE_MAX) this.blast();
   }
 
-  private steal(stand: Entity): void {
-    stand.state = 'done';
-    if (this.rng.chance(stand.def.params?.noticeChance ?? 0.3)) {
-      this.applyEffects(stand.def.effects);
-      this.emit('caught', stand.id);
-      this.narrate(stand.def.lines?.onCaught);
-    } else {
-      this.player.umbrellas++;
-      this.karma++;
-      this.stats.umbrellas++;
-      this.emit('stolen', stand.id);
-      this.narrate(stand.def.lines?.onSteal);
-    }
-  }
-
-  private movePlayer(input: InputFrame): void {
+  private movePlayer(): void {
     const p = this.player;
-    const { base, hurry, slow, strafe } = this.level.speeds;
-    const mx = clamp(input.mx, -1, 1);
-    const my = clamp(input.my, -1, 1);
-    if (this.boss) {
-      p.speed = 0;
-      if (p.stun <= 0) {
-        p.x += mx * strafe * DT;
-        p.d += my * strafe * 0.8 * DT;
-      }
-      p.d = clamp(p.d, this.boss.dMin, this.boss.dMax);
-    } else if (p.stun > 0) {
-      p.speed = 0;
-    } else {
-      p.speed = my >= 0 ? base + (hurry - base) * my : base + (base - slow) * my;
-      p.x += mx * strafe * DT;
-      if (my > 0.3) this.nerves = clamp(this.nerves - HURRY_NERVE_DRAIN * my * DT, 0, 100);
-    }
-    p.x += p.skid * DT;
-    p.skid *= 0.9;
-    if (Math.abs(p.skid) < 1) p.skid = 0;
-    p.x = clamp(p.x, this.walkMin + PLAYER_W / 2, this.walkMax - PLAYER_W / 2);
+    const target = this.baseSpeed;
+    p.speed = p.stun > 0 ? 0 : Math.min(target, p.speed + target * 1.5 * DT);
+    const tx = this.laneX(p.lane);
+    const step = (this.laneW / LANE_SWITCH_TIME) * DT;
+    p.x = Math.abs(tx - p.x) <= step ? tx : p.x + Math.sign(tx - p.x) * step;
     p.d += p.speed * DT;
   }
 
-  private overlaps(e: Entity, w = e.def.size.w, h = e.def.size.h, cx = e.x, cd = e.d): boolean {
+  /** "MA VA' A LAVORARE!": clears the street ahead. The tram does not care. */
+  private blast(): void {
     const p = this.player;
+    this.rage = 0;
+    this.stats.rages++;
+    this.emit('blast');
+    let tramIgnored = false;
+    for (const e of this.entities) {
+      if (e.state === 'done' || e.state === 'deflected') continue;
+      if (e.d < p.d - 30 || e.d > p.d + BLAST_RANGE) {
+        if (!(e.def.behaviour === 'charger' && e.state === 'telegraph')) continue;
+      }
+      if (e.def.params?.unblastable) {
+        tramIgnored = true;
+        continue;
+      }
+      switch (e.def.behaviour) {
+        case 'block':
+          e.state = 'deflected';
+          e.vd = 560;
+          break;
+        case 'charger':
+          e.state = 'deflected';
+          e.vx = (e.x >= p.x ? 1 : -1) * 420;
+          e.vd = -80;
+          break;
+        case 'mine':
+        case 'splash':
+          e.state = 'done';
+          e.hit = true;
+          break;
+        default:
+          break;
+      }
+    }
+    if (tramIgnored) this.emit('tramIgnores');
+    this.race?.onRage();
+  }
+
+  // ---------- entities ----------
+
+  private overlaps(e: Entity, w?: number, h = e.def.size.h, cx = e.x, cd = e.d): boolean {
+    const p = this.player;
+    const ew = w ?? (e.span > 1 ? e.span * this.laneW - 12 : e.def.size.w);
     const ph = e.def.damageType === 'ground' ? FEET_H : PLAYER_H;
-    return Math.abs(cx - p.x) < (w + PLAYER_W) / 2 && Math.abs(cd - p.d) < (h + ph) / 2;
+    return Math.abs(cx - p.x) < (ew + PLAYER_W) / 2 - 4 && Math.abs(cd - p.d) < (h + ph) / 2;
   }
 
   private updateEntity(e: Entity): void {
@@ -383,41 +415,55 @@ export class World implements BossHost {
     const p = this.player;
     const prm = e.def.params ?? {};
 
-    if (e.frozen > 0) {
-      e.frozen = Math.max(0, e.frozen - DT);
-      if (e.def.behaviour === 'charger' && e.state === 'telegraph') e.d = p.d + (prm.triggerAhead ?? 500);
-      return;
-    }
-
     switch (e.def.behaviour) {
-      case 'mine': {
+      case 'coin':
+        if (this.overlaps(e, e.def.size.w + 8, e.def.size.h + 10)) {
+          e.state = 'done';
+          this.coins++;
+          this.stats.coins++;
+          this.emit('coin', e.id);
+        }
+        break;
+
+      case 'mine':
         if (!e.hit && !this.airborne && this.overlaps(e)) {
           e.hit = true;
-          e.state = 'done';
-          this.stats.poo++;
           this.applyEffects(e.def.effects);
-          const skid = e.def.effects.skid ?? 0;
-          if (skid) p.skid = (this.rng.chance(0.5) ? 1 : -1) * skid * 260;
-          if (this.foot === 'left') {
-            this.stats.leftFoot++;
-            this.bonus += 200;
-            this.nerves = clamp(this.nerves + 5, 0, 100);
-            this.emit('luck', e.id);
+          if (prm.luck) {
+            this.stats.poo++;
+            if (this.foot === 'left') {
+              this.stats.leftFoot++;
+              this.bonus += 200;
+              this.nerves = clamp(this.nerves + 5, 0, 100);
+              this.emit('luck', e.id);
+            } else {
+              this.emit('hit', e.id);
+            }
           } else {
+            this.stats.hits++;
             this.emit('hit', e.id);
           }
           if (this.rng.chance(0.5)) this.narrate(e.def.lines?.onHit);
         }
         break;
-      }
+
+      case 'block':
+        if (e.state === 'deflected') {
+          e.d += e.vd * DT;
+        } else if (!e.hit && this.overlaps(e)) {
+          e.hit = true;
+          this.stats.crashes++;
+          this.applyEffects(e.def.effects);
+          this.emit('crash', e.id);
+          if (this.rng.chance(0.4)) this.narrate(e.def.lines?.onHit);
+        }
+        break;
 
       case 'charger': {
-        const ahead = prm.triggerAhead ?? 500;
+        const ahead = prm.triggerAhead ?? 600;
         if (e.state === 'idle' && e.d - p.d <= ahead) {
           e.state = 'telegraph';
-          e.t = prm.telegraph ?? 1.2;
-          const half = e.def.size.w / 2;
-          e.x = clamp(p.x, e.laneFrom + half, e.laneTo - half);
+          e.t = prm.telegraph ?? 1.1;
           this.narrate(e.def.lines?.onSpawn);
         }
         if (e.state === 'telegraph') {
@@ -425,11 +471,12 @@ export class World implements BossHost {
           e.t -= DT;
           if (e.t <= 0) {
             e.state = 'active';
-            e.vd = -(prm.speed ?? 300);
+            e.vd = -(prm.speed ?? 260);
           }
         } else if (e.state === 'active') {
           e.d += e.vd * DT;
-          if (!e.hit && this.overlaps(e)) {
+          const dodged = e.def.damageType === 'ground' && this.airborne;
+          if (!e.hit && !dodged && this.overlaps(e)) {
             e.hit = true;
             this.stats.hits++;
             this.applyEffects(e.def.effects);
@@ -437,11 +484,10 @@ export class World implements BossHost {
           }
           if (!e.passed && e.d < p.d) {
             e.passed = true;
-            const near = (e.def.size.w + PLAYER_W) / 2 + (prm.nearMiss ?? 24);
-            if (!e.hit && Math.abs(e.x - p.x) < near) {
+            if (!e.hit && Math.abs(e.x - p.x) < this.laneW * 1.3) {
               this.stats.nearMisses++;
               this.bonus += 50;
-              this.nerves = clamp(this.nerves - 3, 0, 100);
+              this.applyEffects({ rage: 10 });
               this.emit('nearMiss', e.id);
             }
           }
@@ -453,24 +499,29 @@ export class World implements BossHost {
       }
 
       case 'splash': {
-        const zoneW = prm.zoneW ?? 90;
-        const zoneH = prm.zoneH ?? 60;
-        if (e.state === 'idle' && e.d - p.d <= (prm.triggerAhead ?? 160) && e.d - p.d > -zoneH / 2) {
+        const zoneLanes = prm.zoneLanes ?? 1;
+        const zoneH = prm.zoneH ?? 80;
+        const telegraph = prm.telegraph ?? 0.8;
+        const ahead = e.d - p.d;
+        if (e.state === 'idle' && ahead <= p.speed * telegraph + zoneH * 0.3 && ahead > -zoneH / 2) {
           e.state = 'telegraph';
-          e.t = prm.telegraph ?? 0.9;
+          e.t = telegraph;
           if (this.rng.chance(0.6)) this.narrate(e.def.lines?.onSpawn);
         } else if (e.state === 'telegraph') {
           e.t -= DT;
           if (e.t <= 0) {
             e.state = 'active';
-            e.t = prm.duration ?? 0.7;
+            e.t = prm.duration ?? 0.6;
           }
         } else if (e.state === 'active') {
           e.t -= DT;
-          if (!e.hit && this.overlaps(e, zoneW, zoneH, e.x + zoneW / 2, e.d)) {
+          const zw = zoneLanes * this.laneW;
+          if (!e.hit && this.overlaps(e, zw - 8, zoneH, this.spanX(e.lane, zoneLanes), e.d)) {
             e.hit = true;
-            if (e.def.damageType === 'water' && p.shield > 0) {
+            if (e.def.damageType === 'water' && p.umbrellas > 0) {
+              p.umbrellas--;
               this.bonus += 100;
+              this.emit('umbrella', e.id);
               this.emit('blocked', e.id);
             } else {
               this.stats.splashes++;
@@ -484,26 +535,67 @@ export class World implements BossHost {
       }
 
       case 'stand':
+        if (e.state === 'idle' && this.overlaps(e)) {
+          e.state = 'done';
+          if (this.rng.chance(prm.noticeChance ?? 0.3)) {
+            this.applyEffects(e.def.effects);
+            this.emit('caught', e.id);
+            this.narrate(e.def.lines?.onCaught);
+          } else {
+            p.umbrellas++;
+            this.karma++;
+            this.stats.umbrellas++;
+            this.emit('stolen', e.id);
+            this.narrate(e.def.lines?.onSteal);
+          }
+        }
         break;
     }
   }
 
-  private updateBoss(): void {
-    const lb = this.level.boss;
-    if (!this.boss && !this.bossDone && lb && this.player.d >= lb.at) {
-      this.narrate(this.level.narration?.bossStart);
-      this.boss = new SciuraBoss(this.content.bosses.get(lb.id)!, this, this.player.d);
-      this.emit('bossStart');
-    }
-    if (!this.boss) return;
-    this.boss.update(DT);
-    if (this.boss.state === 'gone') {
-      this.boss = null;
-      this.bossDone = true;
-      this.narrate(this.level.narration?.bossEnd);
-      this.scheduleIdle(4);
+  applyEffects(fx: Effects): void {
+    this.shoes = clamp(this.shoes + (fx.shoes ?? 0), 0, 100);
+    this.nerves = clamp(this.nerves + (fx.nerves ?? 0), 0, 100);
+    this.penaltyMinutes += fx.time ?? 0;
+    this.player.stun = Math.max(this.player.stun, fx.stun ?? 0);
+    if (fx.rage) {
+      const before = this.rage;
+      this.rage = Math.min(RAGE_MAX, this.rage + fx.rage);
+      if (before < RAGE_MAX && this.rage >= RAGE_MAX) this.emit('rageReady');
     }
   }
+
+  // ---------- boss race ----------
+
+  private updateRace(): void {
+    const lb = this.level.boss;
+    if (!this.race && !this.raceDone && lb && this.player.d >= lb.at) {
+      this.narrate(this.level.narration?.bossStart);
+      this.race = new SciuraRace(this.content.bosses.get(lb.id)!, this, this.player.d);
+      this.emit('bossStart');
+    }
+    this.race?.update(DT);
+  }
+
+  /** Called by the race when someone reaches the tram stop. */
+  endRace(won: boolean): void {
+    const race = this.race!;
+    this.raceDone = true;
+    if (won) {
+      this.stats.race = 1;
+      this.bonus += 500;
+      this.riding = race.def.params.rideTime ?? 2.6;
+      this.narrate(this.level.narration?.bossWon);
+      this.emit('raceWon');
+    } else {
+      this.penaltyMinutes += race.def.params.lostPenalty ?? 4;
+      this.narrate(this.level.narration?.bossLost);
+      this.emit('raceLost');
+      this.race = null;
+    }
+  }
+
+  // ---------- narration ----------
 
   private scheduleIdle(extra = 0): void {
     const n = this.level.narration;
@@ -513,19 +605,9 @@ export class World implements BossHost {
   }
 
   private updateIdle(): void {
-    if (this.time < this.nextIdle || this.boss) return;
+    if (this.time < this.nextIdle || this.race) return;
     this.narrate(this.level.narration?.idle);
     this.scheduleIdle();
-  }
-
-  /** Adds a hazard mid-run (e.g. a boss's dog leaving a present). */
-  spawnHazard(id: string, x: number, d: number): void {
-    const def = this.hazards.get(id);
-    if (!def) return;
-    this.entities.push({
-      id: this.nextId++, def, x, d, state: 'idle', t: 0, frozen: 0, vx: 0, vd: 0,
-      hit: false, passed: false, laneFrom: this.walkMin, laneTo: this.walkMax,
-    });
   }
 
   say(keys: string[] | undefined, speaker?: string): void {
@@ -533,12 +615,15 @@ export class World implements BossHost {
     if (key) this.events.push({ type: 'narrate', key, speaker });
   }
 
-  applyEffects(fx: Effects): void {
-    this.shoes = clamp(this.shoes + (fx.shoes ?? 0), 0, 100);
-    this.nerves = clamp(this.nerves + (fx.nerves ?? 0), 0, 100);
-    this.penaltyMinutes += fx.time ?? 0;
-    this.player.stun = Math.max(this.player.stun, fx.stun ?? 0);
+  private narrate(keys?: string[]): void {
+    this.say(keys);
   }
+
+  emit(type: EventType, entity?: number): void {
+    this.events.push({ type, entity });
+  }
+
+  // ---------- end ----------
 
   private checkEnd(): void {
     let reason: EndReason | null = null;
@@ -552,22 +637,14 @@ export class World implements BossHost {
     this.karmaStruck = this.karma > 0 ? this.rng.chance(Math.min(0.9, 0.35 * this.karma)) : null;
   }
 
-  emit(type: EventType, entity?: number): void {
-    this.events.push({ type, entity });
-  }
-
-  private narrate(keys?: string[]): void {
-    this.say(keys);
-  }
-
   /** Compact fingerprint of the state — equal hashes mean identical runs. */
   hash(): string {
     const p = this.player;
     const r = (n: number) => n.toFixed(3);
     return [
-      this.tick, r(p.x), r(p.d), r(this.shoes), r(this.nerves), this.bonus, this.karma, p.umbrellas,
-      this.entities.length, this.ended ?? '-', this.rng.state, Object.values(this.stats).join('.'),
-      this.boss ? `${this.boss.state}:${this.boss.patience}:${r(this.boss.t)}` : this.bossDone ? 'done' : 'none',
+      this.tick, p.lane, r(p.x), r(p.d), r(this.shoes), r(this.nerves), r(this.rage), this.coins, this.bonus, this.karma,
+      p.umbrellas, this.entities.length, this.ended ?? '-', this.rng.state, Object.values(this.stats).join('.'),
+      this.race ? `${this.race.state}:${r(this.race.d)}:${this.race.lane}` : this.raceDone ? 'done' : 'none',
     ].join('|');
   }
 }

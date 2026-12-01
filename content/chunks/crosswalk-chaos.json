@@ -1,0 +1,16 @@
+{
+  "$schema": "../../schemas/chunk.schema.json",
+  "id": "crosswalk-chaos",
+  "difficulty": 3,
+  "weight": 2,
+  "rows": [
+    "=CC.CS",
+    ".....",
+    "=.SC.C",
+    ".....",
+    "A...."
+  ],
+  "authors": [
+    "Milano da Schivare team"
+  ]
+}

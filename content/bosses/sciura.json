@@ -3,7 +3,6 @@
   "id": "sciura",
   "script": "sciura",
   "name": "boss.sciura.name",
-  "patience": 100,
   "music": "boss",
   "sprites": {
     "boss": "sciura",
@@ -15,45 +14,58 @@
     ]
   },
   "params": {
-    "leash": 250,
-    "chatTime": 3.2,
-    "damage": 34,
-    "complainRange": 230,
-    "tripNerves": -8,
-    "tripStun": 0.6,
-    "tripCooldown": 1.2,
-    "leashHit": 9,
-    "introTime": 2.6,
-    "outroTime": 2.2
+    "raceLength": 2800,
+    "introTime": 2.0,
+    "pace": 0.91,
+    "catchUp": 0.1,
+    "slowDown": 0.04,
+    "attackAhead": 540,
+    "stumbleTime": 1.3,
+    "shoveNerves": -8,
+    "shoveStun": 0.5,
+    "shoveRage": 15,
+    "lostPenalty": 2,
+    "rideTime": 2.6
   },
   "phases": [
     {
-      "until": 67,
-      "speed": 0.8,
-      "amp": 0.75,
-      "pooEvery": [
-        3,
-        4.5
-      ]
-    },
-    {
-      "until": 34,
-      "speed": 1.25,
-      "amp": 0.95,
-      "pooEvery": [
+      "from": 0,
+      "attackEvery": [
         2.4,
-        3.6
-      ]
+        3.2
+      ],
+      "attacks": [
+        "poo",
+        "leash"
+      ],
+      "leashSpan": 3
     },
     {
-      "until": 0,
-      "speed": 1.6,
-      "amp": 1.1,
-      "pooEvery": [
-        1.8,
-        2.8
+      "from": 0.35,
+      "attackEvery": [
+        1.9,
+        2.6
       ],
-      "web": true
+      "attacks": [
+        "poo",
+        "leash",
+        "dog"
+      ],
+      "leashSpan": 4
+    },
+    {
+      "from": 0.7,
+      "attackEvery": [
+        1.5,
+        2.1
+      ],
+      "attacks": [
+        "leash",
+        "dog",
+        "poo",
+        "leash"
+      ],
+      "leashSpan": 5
     }
   ],
   "lines": {
@@ -66,18 +78,21 @@
       "boss.sciura.taunt.2",
       "boss.sciura.taunt.3"
     ],
-    "chat": [
-      "boss.sciura.chat.1",
-      "boss.sciura.chat.2",
-      "boss.sciura.chat.3"
+    "attack": [
+      "boss.sciura.attack.1",
+      "boss.sciura.attack.2",
+      "boss.sciura.attack.3"
     ],
     "hurt": [
       "boss.sciura.hurt.1",
       "boss.sciura.hurt.2",
       "boss.sciura.hurt.3"
     ],
-    "defeat": [
-      "boss.sciura.defeat.1"
+    "lose": [
+      "boss.sciura.lose.1"
+    ],
+    "win": [
+      "boss.sciura.win.1"
     ]
   },
   "authors": [

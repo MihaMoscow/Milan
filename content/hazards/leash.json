@@ -1,0 +1,21 @@
+{
+  "$schema": "../../schemas/hazard.schema.json",
+  "id": "leash",
+  "name": "hazard.leash.name",
+  "label": "hazard.leash.label",
+  "behaviour": "mine",
+  "damageType": "ground",
+  "size": {
+    "w": 60,
+    "h": 10
+  },
+  "color": "#E8473B",
+  "effects": {
+    "nerves": -8,
+    "stun": 0.4,
+    "rage": 15
+  },
+  "authors": [
+    "Milano da Schivare team"
+  ]
+}

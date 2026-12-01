@@ -9,6 +9,7 @@ interface EndData {
   reason: EndReason;
   stats: Stats;
   score: number;
+  coins: number;
   karmaStruck: boolean | null;
   clock: number;
   hadBoss?: boolean;
@@ -44,18 +45,19 @@ export class GameOverScene extends Phaser.Scene {
     // Stats
     const s = d.stats;
     const rows: [string, string][] = [
+      ['end.stats.coins', `${d.coins} €`],
       ['end.stats.poo', `${s.poo}`],
       ['end.stats.leftFoot', `${s.leftFoot}`],
+      ['end.stats.crashes', `${s.crashes}`],
       ['end.stats.nearMisses', `${s.nearMisses}`],
-      ['end.stats.hits', `${s.hits}`],
       ['end.stats.splashes', `${s.splashes}`],
       ['end.stats.umbrellas', `${s.umbrellas}`],
-      ['end.stats.complaints', `${s.complaints}`],
-      ...(d.hadBoss ? ([['end.stats.trips', `${s.trips}`], ['end.stats.boss', s.boss ? t('ui.yes') : t('ui.no')]] as [string, string][]) : []),
+      ['end.stats.rages', `${s.rages}`],
+      ...(d.hadBoss ? ([['end.stats.race', s.race ? t('ui.yes') : t('ui.no')]] as [string, string][]) : []),
       ['end.stats.score', `${d.score}`],
     ];
     rows.forEach(([key, val], i) => {
-      const y = Math.max(250, 150 + cardH + 16) + i * 27;
+      const y = Math.max(250, 150 + cardH + 16) + i * 25;
       const indent = key === 'end.stats.leftFoot' ? 16 : 0;
       txt(this, 28 + indent, y, (indent ? '↳ ' : '') + t(key), { size: 21, color: indent ? CSS.muted : CSS.cream });
       txt(this, 362, y, val, { size: 22, color: key === 'end.stats.score' ? CSS.yellow : CSS.cream, origin: [1, 0] });
@@ -63,10 +65,13 @@ export class GameOverScene extends Phaser.Scene {
     });
 
     // Karma: the umbrella you stole may be stolen from you.
-    let afterY = Math.max(250, 150 + cardH + 16) + rows.length * 27;
+    let afterY = Math.max(250, 150 + cardH + 16) + rows.length * 25;
+    // The rent maths.
+    const rent = txt(this, 28, afterY + 4, t('end.rent', { coins: d.coins, left: `${Math.max(0, 1400 - d.coins)} €` }), { size: 18, color: CSS.yellow, wrap: 334 });
+    afterY = rent.y + rent.height + 4;
     if (d.karmaStruck !== null) {
       const key = d.karmaStruck ? 'end.karma.lost' : 'end.karma.safe';
-      const top = Math.max(498, 150 + cardH + 16 + rows.length * 27 + 6);
+      const top = afterY + 4;
       const k1 = txt(this, 30, top + 6, t(key), { size: 19, color: CSS.bg, wrap: 330 }).setDepth(1);
       const ks = sub(key);
       let kb = k1.y + k1.height;

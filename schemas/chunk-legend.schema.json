@@ -1,0 +1,54 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "chunk-legend.schema.json",
+  "title": "Chunk legend",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "cells"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "$comment": {
+      "type": "string"
+    },
+    "cells": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[^.=]$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "hazard"
+        ],
+        "properties": {
+          "hazard": {
+            "type": "string"
+          },
+          "span": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 6,
+            "description": "Lanes it covers, starting at its cell. The covered cells must be '.'."
+          },
+          "solid": {
+            "type": "boolean",
+            "description": "Blocks the lane (can't be jumped). Used to check every chunk has a way through."
+          },
+          "lanes": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "description": "Lanes it may appear in."
+          }
+        }
+      }
+    }
+  }
+}

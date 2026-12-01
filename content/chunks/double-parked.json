@@ -1,0 +1,16 @@
+{
+  "$schema": "../../schemas/chunk.schema.json",
+  "id": "double-parked",
+  "difficulty": 2,
+  "weight": 3,
+  "rows": [
+    "..SC.",
+    ".....",
+    "..S..",
+    "P...o",
+    "..C.o"
+  ],
+  "authors": [
+    "Milano da Schivare team"
+  ]
+}

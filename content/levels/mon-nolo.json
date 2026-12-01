@@ -4,145 +4,84 @@
   "order": 1,
   "day": "level.mon-nolo.day",
   "zone": "level.mon-nolo.zone",
-  "length": 5400,
+  "length": 13000,
   "startClock": 510,
   "deadlineClock": 540,
-  "secondsPerMinute": 4,
-  "speeds": {
-    "base": 70,
-    "hurry": 120,
-    "slow": 22,
-    "strafe": 190
+  "secondsPerMinute": 2.4,
+  "speed": {
+    "start": 170,
+    "max": 290,
+    "accel": 2.2
   },
   "lanes": [
     {
-      "id": "wall",
-      "from": 0,
-      "to": 56,
-      "color": "#B89D78",
-      "walkable": false
+      "id": "shops",
+      "color": "#B3AFA6"
     },
     {
       "id": "sidewalk",
-      "from": 56,
-      "to": 196,
-      "color": "#A19E96",
-      "walkable": true
-    },
-    {
-      "id": "curb",
-      "from": 196,
-      "to": 200,
-      "color": "#D9D6CE",
-      "walkable": true
+      "color": "#A19E96"
     },
     {
       "id": "parking",
-      "from": 200,
-      "to": 256,
-      "color": "#44464D",
-      "walkable": true
+      "color": "#44464D"
     },
     {
       "id": "bike",
-      "from": 256,
-      "to": 294,
-      "color": "#8E4434",
-      "walkable": true
+      "color": "#8E4434"
     },
     {
-      "id": "road",
-      "from": 294,
-      "to": 390,
-      "color": "#34363C",
-      "walkable": false
+      "id": "tram",
+      "color": "#34363C"
     }
   ],
-  "spawns": [
-    {
-      "at": 260,
-      "hazard": "poo",
-      "x": 126
-    },
-    {
-      "at": 520,
-      "hazard": "umbrellaStand",
-      "lane": "sidewalk",
-      "x": 70
-    },
-    {
-      "at": 700,
-      "hazard": "bucket",
-      "x": 46
-    },
-    {
-      "at": 1100,
-      "hazard": "aznaram",
-      "lane": "sidewalk"
-    },
-    {
-      "at": 1900,
-      "hazard": "umbrellaStand",
-      "x": 70
-    },
-    {
-      "at": 2300,
-      "hazard": "bucket",
-      "x": 46
-    },
-    {
-      "at": 2700,
-      "hazard": "aznaram",
-      "lane": "sidewalk"
-    },
-    {
-      "at": 3000,
-      "hazard": "aznaram",
-      "lane": "bike"
-    },
-    {
-      "at": 3600,
-      "hazard": "bucket",
-      "x": 46
-    },
-    {
-      "at": 4200,
-      "hazard": "aznaram",
-      "lane": "sidewalk"
-    }
-  ],
-  "random": [
-    {
-      "hazard": "poo",
-      "lane": "sidewalk",
-      "every": [
-        120,
-        260
-      ],
-      "from": 400,
-      "to": 4300
-    },
-    {
-      "hazard": "poo",
-      "lane": "parking",
-      "every": [
-        300,
-        600
-      ],
-      "from": 800,
-      "to": 4300
-    },
-    {
-      "hazard": "poo",
-      "lane": "sidewalk",
-      "every": [
-        140,
-        240
-      ],
-      "from": 4700,
-      "to": 5300
-    }
-  ],
+  "chunks": {
+    "start": [
+      "intro-coins"
+    ],
+    "pool": "all",
+    "rowSpacing": 70,
+    "gapRows": [
+      1,
+      3
+    ],
+    "fillers": [
+      {
+        "hazard": "car",
+        "lane": 2,
+        "chance": 0.65,
+        "solid": true
+      },
+      {
+        "hazard": "suv",
+        "lane": 2,
+        "chance": 0.1,
+        "solid": true
+      },
+      {
+        "hazard": "car",
+        "lane": 1,
+        "chance": 0.15,
+        "solid": true
+      },
+      {
+        "hazard": "car",
+        "lane": 3,
+        "chance": 0.1,
+        "solid": true
+      },
+      {
+        "hazard": "coin",
+        "lane": 4,
+        "chance": 0.5
+      }
+    ]
+  },
+  "music": "nolo",
+  "boss": {
+    "id": "sciura",
+    "at": 7600
+  },
   "narration": {
     "start": [
       "radio.start.1",
@@ -164,16 +103,15 @@
     "bossStart": [
       "radio.boss.start"
     ],
-    "bossEnd": [
-      "radio.boss.end"
+    "bossWon": [
+      "radio.race.won"
+    ],
+    "bossLost": [
+      "radio.race.lost"
     ]
   },
   "authors": [
     "Milano da Schivare team"
   ],
-  "music": "nolo",
-  "boss": {
-    "id": "sciura",
-    "at": 4500
-  }
+  "ragePerSecond": 2
 }

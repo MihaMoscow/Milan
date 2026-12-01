@@ -1,0 +1,27 @@
+{
+  "$schema": "../../schemas/hazard.schema.json",
+  "id": "scooter",
+  "name": "hazard.scooter.name",
+  "label": "hazard.scooter.label",
+  "behaviour": "mine",
+  "damageType": "ground",
+  "size": {
+    "w": 26,
+    "h": 14
+  },
+  "color": "#2E7D5B",
+  "sprite": "scooter",
+  "effects": {
+    "nerves": -8,
+    "stun": 0.25,
+    "rage": 15
+  },
+  "lines": {
+    "onHit": [
+      "radio.scooter.1"
+    ]
+  },
+  "authors": [
+    "Milano da Schivare team"
+  ]
+}

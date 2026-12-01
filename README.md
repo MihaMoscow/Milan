@@ -8,7 +8,7 @@ normal citizen: dog poo, aznaram on e-scooters, mop buckets, cars parked on
 the crosswalk, and €1,400 rent. Bilingual 🇮🇹 Italian / 🇬🇧 English. Plays in
 the mobile browser.
 
-**Status:** vertical slice (milestone M2): Monday in NoLo is fully playable with pixel art, chiptune music and the first boss, *La Sciura con 3 cani*.
+**Status:** Monday in NoLo is fully playable as a lane runner, with pixel art, chiptune music and the first boss, a race to the tram against *La Sciura con 3 cani*.
 
 ## Play locally
 
@@ -18,17 +18,18 @@ npm run dev
 ```
 
 Open the printed "Network" URL on your phone (same Wi-Fi), or the local URL on
-desktop (arrows/WASD to move, Space hop, Q stare, E complain, R umbrella).
+desktop (arrow keys).
 
 ## How to play
 
-- **Left thumb:** drag anywhere bottom-left to move. Up = hurry, down = slow down. Flick up = hop.
-- **SGUARDO:** freeze the nearest threat with a Milanese death stare.
-- **LAMENTELA:** "Ma va' a lavorare!" pushes threats away. Costs nerves.
-- **OMBRELLO / RUBA!:** open an umbrella, or steal one from a bar's stand. Karma remembers.
-- Reach the office before 09:00 with your shoes and nerves intact.
+- You run by yourself, and faster and faster. **Swipe left/right** to change lane, **swipe up** to jump.
+- Five lanes: shopfronts, sidewalk, parking, bike lane and tram tracks. Cars are parked everywhere (sidewalk, crosswalks, double-parked). You can't jump a car.
+- The tram tracks are empty and full of coins... until the bell rings.
+- Everything that annoys you fills the **rage meter**. When it's full, tap **LAMENTELA**: *"MA VA' A LAVORARE!"* clears the street ahead. The tram does not care.
+- Run through a bar's umbrella stand to steal an umbrella; it blocks the next mop bucket. Karma remembers.
 - Step in poo with your **left** foot: it brings luck.
-- Before the office, the Sciura and her three dogs block the way. Hop the leashes, STARE to make her gossip, then get close and COMPLAIN.
+- Halfway, the **Sciura and her three dogs race you to tram 9**. Win and you ride to the office; lose and the doors close in your face.
+- Keyboard: left/right arrows, up arrow or Space to jump, E to complain, P to pause.
 
 ## Contribute
 

@@ -1,0 +1,31 @@
+{
+  "$schema": "../../schemas/sprite.schema.json",
+  "id": "coin",
+  "description": "One euro. Towards the rent.",
+  "scale": 2,
+  "frames": {
+    "spin1": [
+      "..yyyy..",
+      ".yyyyyy.",
+      "yyokkyyy",
+      "yykyyyyy",
+      "ykkkkyyy",
+      "yykyyyyy",
+      ".yokkyy.",
+      "..yyyy.."
+    ],
+    "spin2": [
+      "...yy...",
+      "..yyyy..",
+      "..yoky..",
+      "..ykyy..",
+      "..kkky..",
+      "..ykyy..",
+      "..yoky..",
+      "...yy..."
+    ]
+  },
+  "authors": [
+    "Milano da Schivare team"
+  ]
+}

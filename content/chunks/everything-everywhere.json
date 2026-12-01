@@ -1,0 +1,16 @@
+{
+  "$schema": "../../schemas/chunk.schema.json",
+  "id": "everything-everywhere",
+  "difficulty": 3,
+  "weight": 1,
+  "rows": [
+    "B.C.T",
+    "..C.o",
+    "P.P.o",
+    "..A.o",
+    "K...o"
+  ],
+  "authors": [
+    "Milano da Schivare team"
+  ]
+}

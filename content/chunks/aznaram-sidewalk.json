@@ -1,0 +1,16 @@
+{
+  "$schema": "../../schemas/chunk.schema.json",
+  "id": "aznaram-sidewalk",
+  "difficulty": 2,
+  "weight": 2,
+  "rows": [
+    ".A...",
+    ".....",
+    "..C..",
+    "..C.o",
+    "....o"
+  ],
+  "authors": [
+    "Milano da Schivare team"
+  ]
+}

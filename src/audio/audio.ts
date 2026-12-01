@@ -6,7 +6,7 @@ import type { MusicDef } from '../content/types';
 export type Sfx =
   | 'click' | 'hop' | 'splat' | 'hit' | 'splash' | 'steal' | 'caught' | 'stare' | 'complain'
   | 'whoosh' | 'luck' | 'block' | 'umbrella' | 'bass' | 'bell' | 'trip' | 'bossHit' | 'bossDown'
-  | 'win' | 'lose';
+  | 'win' | 'lose' | 'coin' | 'lane';
 
 const SEMITONE: Record<string, number> = { C: 0, 'C#': 1, D: 2, 'D#': 3, E: 4, F: 5, 'F#': 6, G: 7, 'G#': 8, A: 9, 'A#': 10, B: 11 };
 
@@ -147,6 +147,8 @@ class AudioEngine {
     if (!this.ctx || !this.enabled) return;
     switch (name) {
       case 'click': this.tone({ f0: 900, dur: 0.05, vol: 0.12 }); break;
+      case 'coin': this.tone({ wave: 'square', f0: 988, dur: 0.05, vol: 0.09 }); this.tone({ wave: 'square', f0: 1319, dur: 0.12, vol: 0.09, delay: 0.05 }); break;
+      case 'lane': this.noise({ dur: 0.06, vol: 0.12, filter: 'highpass', f0: 2500 }); break;
       case 'hop': this.tone({ f0: 330, f1: 760, dur: 0.14, vol: 0.16 }); break;
       case 'splat':
         this.noise({ dur: 0.28, vol: 0.45, filter: 'lowpass', f0: 900, f1: 120 });

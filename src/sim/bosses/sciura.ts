@@ -1,13 +1,11 @@
 /**
- * Boss: La Sciura con 3 cani.
+ * Boss: La Sciura con 3 cani — the race to tram 9.
  *
- * She stands at the top of the arena. Her three dogs swing around her on long
- * leashes that sweep the sidewalk like tripwires, and they leave poo behind.
- * Hop over a leash or get tripped.
- *
- * Weak moment: a STARE makes her stop to gossip. The leashes go slack, and a
- * COMPLAINT from close enough costs her patience. Three phases, each faster;
- * in the last one the leashes stretch and shrink into a web.
+ * She runs next to you towards the tram stop. When she's just ahead she cuts
+ * into your lane (bumping into her = shoved). Her dogs make trouble ahead of
+ * you: leash barriers across several lanes (jump them), poo trails and a dog
+ * charging down a lane. A full rage meter makes her stumble and lose ground.
+ * First to the stop gets the tram.
  *
  * Deterministic: only the host's seeded rng and fixed steps.
  */
@@ -15,70 +13,49 @@ import type { BossDef, BossPhase, Effects } from '../../content/types';
 import type { Rng } from '../rng';
 import type { EventType, Stats } from '../world';
 
-export interface BossHost {
+export interface RaceHost {
   readonly rng: Rng;
-  readonly player: { x: number; d: number };
-  readonly airborne: boolean;
-  readonly walkMin: number;
-  readonly walkMax: number;
+  readonly player: { lane: number; x: number; d: number; speed: number };
+  readonly baseSpeed: number;
+  readonly laneCount: number;
   readonly stats: Stats;
+  laneX(lane: number): number;
   applyEffects(fx: Effects): void;
   emit(type: EventType, entity?: number): void;
   say(keys: string[] | undefined, speaker?: string): void;
-  spawnHazard(id: string, x: number, d: number): void;
+  spawnHazard(id: string, lane: number, d: number, span?: number): void;
+  endRace(won: boolean): void;
 }
 
-export type BossState = 'intro' | 'fight' | 'chat' | 'outro' | 'gone';
+export type RaceState = 'intro' | 'race' | 'won' | 'lost';
 
-export interface Minion {
-  x: number;
+export class SciuraRace {
+  state: RaceState = 'intro';
+  readonly startD: number;
+  readonly stopD: number;
   d: number;
-  facing: 1 | -1;
-  variant: string;
-  nextPoo: number;
-  sitting: boolean;
-}
-
-const ARENA_BACK = 110;
-const ARENA_FRONT = 240;
-const BOSS_AHEAD = 290;
-
-/** She holds the first part of each leash up off the ground; only the rest trips you. */
-export const LEASH_HELD = 0.3;
-
-/** Distance from a point to the ground-level part of a leash (hand → dog). */
-export function leashDistance(px: number, py: number, ax: number, ay: number, bx: number, by: number): number {
-  const dx = bx - ax, dy = by - ay;
-  const len2 = dx * dx + dy * dy || 1;
-  const t = Math.max(LEASH_HELD, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / len2));
-  return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
-}
-
-export class SciuraBoss {
-  state: BossState = 'intro';
-  patience: number;
-  /** Fight clock: only advances while she is actively fighting. */
-  t = 0;
-  stateT: number;
+  lane: number;
   x: number;
-  d: number;
-  readonly minions: Minion[];
-  private tripCd = 0;
+  /** Seconds left of a stumble (after a complaint). */
+  stumble = 0;
+  private stateT: number;
+  private attackT = 1.2;
+  private laneT = 1;
+  private shoveCd = 0;
 
   constructor(
     readonly def: BossDef,
-    private host: BossHost,
-    readonly arenaD: number,
+    private host: RaceHost,
+    startD: number,
   ) {
-    this.patience = def.patience;
-    this.x = (host.walkMin + host.walkMax) / 2;
-    this.d = arenaD + BOSS_AHEAD;
-    this.stateT = this.p('introTime', 2.5);
-    const variants = def.sprites.minionVariants ?? ['base', 'base', 'base'];
-    this.minions = variants.map((variant, i) => ({
-      x: this.x + (i - 1) * 40, d: this.d - 40 - (i % 2) * 14, facing: i === 0 ? -1 : 1,
-      variant, nextPoo: 0, sitting: true,
-    }));
+    this.startD = startD;
+    this.stopD = startD + this.p('raceLength', 2800);
+    const pl = host.player;
+    this.lane = pl.lane >= host.laneCount - 2 ? pl.lane - 1 : pl.lane + 1;
+    this.lane = Math.min(this.lane, host.laneCount - 2);
+    this.x = host.laneX(this.lane);
+    this.d = startD + 40;
+    this.stateT = this.p('introTime', 2);
     host.say(def.lines.intro, def.name);
   }
 
@@ -86,147 +63,115 @@ export class SciuraBoss {
     return this.def.params[name] ?? fallback;
   }
 
-  get engaged(): boolean {
-    return this.state !== 'gone';
+  /** 0 at the start line, 1 at the tram stop. */
+  progressOf(d: number): number {
+    return Math.max(0, Math.min(1, (d - this.startD) / (this.stopD - this.startD)));
   }
-  get dMin(): number {
-    return this.arenaD - ARENA_BACK;
-  }
-  get dMax(): number {
-    return this.arenaD + ARENA_FRONT;
-  }
-  /** Where the leashes start (her hand). */
-  get hand(): { x: number; d: number } {
-    return { x: this.x + 12, d: this.d - 6 };
-  }
+
   get phase(): BossPhase {
-    return this.def.phases.find((ph) => this.patience > ph.until) ?? this.def.phases[this.def.phases.length - 1];
-  }
-  get phaseIndex(): number {
-    return this.def.phases.indexOf(this.phase);
-  }
-  get leashesSlack(): boolean {
-    return this.state !== 'fight';
+    const prog = this.progressOf(this.host.player.d);
+    let current = this.def.phases[0];
+    for (const ph of this.def.phases) if (prog >= ph.from) current = ph;
+    return current;
   }
 
   update(dt: number): void {
-    this.tripCd = Math.max(0, this.tripCd - dt);
-    switch (this.state) {
-      case 'intro':
-        this.stateT -= dt;
-        if (this.stateT <= 0) this.startFight();
-        break;
-      case 'fight':
-        this.t += dt;
-        this.moveMinions();
-        this.dropPoo();
-        this.checkTrips();
-        break;
-      case 'chat':
-        this.stateT -= dt;
-        if (this.stateT <= 0) {
-          this.state = 'fight';
-          this.minions.forEach((m) => (m.sitting = false));
-        }
-        break;
-      case 'outro':
-        this.stateT -= dt;
-        this.d += 90 * dt;
-        for (const m of this.minions) {
-          m.d += 110 * dt;
-          m.x += (this.x - m.x) * Math.min(1, 2 * dt);
-          m.sitting = false;
-        }
-        if (this.stateT <= 0) {
-          this.state = 'gone';
-          this.host.emit('bossGone');
-        }
-        break;
-      case 'gone':
-        break;
-    }
-  }
+    const h = this.host;
+    const pl = h.player;
+    this.shoveCd = Math.max(0, this.shoveCd - dt);
+    this.x += Math.sign(h.laneX(this.lane) - this.x) * Math.min(Math.abs(h.laneX(this.lane) - this.x), 380 * dt);
 
-  /** Returns true if the stare made her stop to chat (and should cost a cooldown). */
-  onStare(): boolean {
-    if (this.state !== 'fight') return false;
-    this.state = 'chat';
-    this.stateT = this.p('chatTime', 3);
-    this.minions.forEach((m) => (m.sitting = true));
-    this.host.say(this.def.lines.chat, this.def.name);
-    this.host.emit('bossChat');
-    return true;
-  }
-
-  onComplain(): void {
-    if (this.state !== 'chat') return;
-    const pl = this.host.player;
-    if (Math.hypot(pl.x - this.x, pl.d - this.d) > this.p('complainRange', 230)) return;
-    this.patience = Math.max(0, this.patience - this.p('damage', 34));
-    if (this.patience <= 0) {
-      this.state = 'outro';
-      this.stateT = this.p('outroTime', 2);
-      this.host.stats.boss = 1;
-      this.host.say(this.def.lines.defeat, this.def.name);
-      this.host.emit('bossDown');
-    } else {
-      this.state = 'fight';
-      this.minions.forEach((m) => (m.sitting = false));
-      this.host.say(this.def.lines.hurt, this.def.name);
-      this.host.emit('bossHit');
-    }
-  }
-
-  private startFight(): void {
-    this.state = 'fight';
-    for (const m of this.minions) {
-      m.sitting = false;
-      m.nextPoo = this.host.rng.range(1.5, 3);
-    }
-  }
-
-  private moveMinions(): void {
-    const ph = this.phase;
-    const leash = this.p('leash', 250);
-    const h = this.hand;
-    this.minions.forEach((m, i) => {
-      const phi = (i * Math.PI * 2) / 3;
-      const omega = ph.speed * (ph.web ? 1 + 0.35 * i : 1);
-      const theta = ph.amp * Math.sin(omega * this.t + phi);
-      const len = leash * (ph.web ? 0.7 + 0.3 * Math.sin(0.9 * this.t + i * 1.7) : 1);
-      const nx = Math.max(this.host.walkMin + 10, Math.min(this.host.walkMax - 10, h.x + len * Math.sin(theta)));
-      const nd = h.d - len * Math.cos(theta);
-      if (Math.abs(nx - m.x) > 0.01) m.facing = nx > m.x ? 1 : -1;
-      m.x = nx;
-      m.d = nd;
-    });
-  }
-
-  private dropPoo(): void {
-    const every = this.phase.pooEvery ?? [3, 4.5];
-    for (const m of this.minions) {
-      if (this.t < m.nextPoo) continue;
-      m.nextPoo = this.t + this.host.rng.range(every[0], every[1]);
-      if (m.d > this.dMin && m.d < this.dMax) this.host.spawnHazard('poo', m.x, m.d);
-    }
-  }
-
-  private checkTrips(): void {
-    if (this.tripCd > 0 || this.host.airborne) return;
-    const pl = this.host.player;
-    const h = this.hand;
-    const hitDist = this.p('leashHit', 9);
-    for (const m of this.minions) {
-      const onLeash = leashDistance(pl.x, pl.d, h.x, h.d, m.x, m.d) < hitDist;
-      const onDog = Math.abs(m.x - pl.x) < 18 && Math.abs(m.d - pl.d) < 14;
-      if (!onLeash && !onDog) continue;
-      this.tripCd = this.p('tripCooldown', 1.2);
-      this.host.applyEffects({ nerves: this.p('tripNerves', -8), stun: this.p('tripStun', 0.6) });
-      pl.d = Math.max(this.dMin, pl.d - 24);
-      this.host.stats.trips++;
-      this.host.emit('trip');
-      if (this.host.rng.chance(0.5)) this.host.say(this.def.lines.taunt, this.def.name);
+    if (this.state === 'intro') {
+      this.d = pl.d + 40;
+      this.stateT -= dt;
+      if (this.stateT <= 0) this.state = 'race';
       return;
     }
+    if (this.state !== 'race') return;
+
+    // Her pace: a touch slower than you at full speed, with rubber-banding so it stays close.
+    const gap = this.d - pl.d;
+    let pace = this.p('pace', 0.91);
+    if (gap < -300) pace += this.p('catchUp', 0.1);
+    else if (gap > 300) pace -= this.p('slowDown', 0.04);
+    if (this.stumble > 0) {
+      this.stumble -= dt;
+      pace = 0.25;
+    }
+    this.d += h.baseSpeed * pace * dt;
+
+    this.steer(gap);
+    this.checkShove();
+    this.attack(dt);
+
+    if (pl.d >= this.stopD) this.finish(true);
+    else if (this.d >= this.stopD) this.finish(false);
+  }
+
+  /** A complaint makes her stumble if she's anywhere near. */
+  onRage(): void {
+    if (this.state !== 'race' || Math.abs(this.d - this.host.player.d) > 500) return;
+    this.stumble = this.p('stumbleTime', 1.3);
+    this.host.emit('stumble');
+    this.host.say(this.def.lines.hurt, this.def.name);
+  }
+
+  private steer(gap: number): void {
+    const h = this.host;
+    this.laneT -= 1 / 60;
+    if (this.laneT > 0) return;
+    this.laneT = h.rng.range(0.9, 1.6);
+    const maxLane = h.laneCount - 2; // she doesn't run on the tram tracks
+    if (gap > 50 && gap < 320) {
+      // Just ahead of you: cut into your lane.
+      this.lane += Math.sign(Math.min(h.player.lane, maxLane) - this.lane);
+    } else {
+      this.lane = Math.max(0, Math.min(maxLane, this.lane + (h.rng.chance(0.5) ? 1 : -1)));
+    }
+  }
+
+  private checkShove(): void {
+    const pl = this.host.player;
+    if (this.shoveCd > 0 || this.stumble > 0) return;
+    if (Math.abs(this.x - pl.x) < 26 && Math.abs(this.d - pl.d) < 30) {
+      this.shoveCd = 1.2;
+      this.host.applyEffects({ nerves: this.p('shoveNerves', -8), stun: this.p('shoveStun', 0.5), rage: this.p('shoveRage', 15) });
+      this.host.stats.shoves++;
+      this.host.emit('shove');
+      if (this.host.rng.chance(0.6)) this.host.say(this.def.lines.taunt, this.def.name);
+    }
+  }
+
+  private attack(dt: number): void {
+    const h = this.host;
+    this.attackT -= dt;
+    if (this.attackT > 0) return;
+    const ph = this.phase;
+    this.attackT = h.rng.range(ph.attackEvery[0], ph.attackEvery[1]);
+    const kind = h.rng.pick(ph.attacks) ?? 'poo';
+    const ahead = h.player.d + this.p('attackAhead', 540);
+    const lanes = h.laneCount;
+    const randLane = () => Math.floor(h.rng.range(0, lanes - 0.001));
+    switch (kind) {
+      case 'leash': {
+        const span = Math.min(ph.leashSpan ?? 3, lanes);
+        const from = Math.floor(h.rng.range(0, lanes - span + 0.999));
+        h.spawnHazard('leash', from, ahead, span);
+        break;
+      }
+      case 'poo':
+        for (let i = 0; i < 3; i++) h.spawnHazard('poo', randLane(), ahead + i * 80);
+        break;
+      case 'dog':
+        h.spawnHazard('runningDog', h.player.lane, ahead + 60);
+        break;
+    }
+    if (h.rng.chance(0.35)) h.say(this.def.lines.attack, this.def.name);
+  }
+
+  private finish(won: boolean): void {
+    this.state = won ? 'won' : 'lost';
+    this.host.say(won ? this.def.lines.lose : this.def.lines.win, this.def.name);
+    this.host.endRace(won);
   }
 }

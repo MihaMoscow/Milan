@@ -1,0 +1,23 @@
+{
+  "$schema": "../../schemas/hazard.schema.json",
+  "id": "coin",
+  "name": "hazard.coin.name",
+  "label": "hazard.coin.label",
+  "behaviour": "coin",
+  "damageType": "none",
+  "size": {
+    "w": 16,
+    "h": 16
+  },
+  "color": "#F2C230",
+  "sprite": "coin",
+  "anim": [
+    "spin1",
+    "spin1",
+    "spin2"
+  ],
+  "effects": {},
+  "authors": [
+    "Milano da Schivare team"
+  ]
+}

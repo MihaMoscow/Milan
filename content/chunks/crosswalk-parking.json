@@ -1,0 +1,15 @@
+{
+  "$schema": "../../schemas/chunk.schema.json",
+  "id": "crosswalk-parking",
+  "difficulty": 1,
+  "weight": 3,
+  "rows": [
+    "..C..",
+    "=.CC.o",
+    ".....",
+    "o...o"
+  ],
+  "authors": [
+    "Milano da Schivare team"
+  ]
+}

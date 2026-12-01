@@ -1,0 +1,16 @@
+{
+  "$schema": "../../schemas/chunk.schema.json",
+  "id": "sidewalk-parkers",
+  "difficulty": 1,
+  "weight": 3,
+  "rows": [
+    ".C...",
+    ".C..o",
+    "...Co",
+    "C...o",
+    "..C.."
+  ],
+  "authors": [
+    "Milano da Schivare team"
+  ]
+}
