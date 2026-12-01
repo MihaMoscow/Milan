@@ -1,0 +1,43 @@
+name: "💩 New hazard or character"
+description: Propose something new that ruins a Milanese pedestrian's day.
+labels: ["content", "hazard"]
+body:
+  - type: input
+    id: name
+    attributes:
+      label: Name (IT / EN)
+      placeholder: "Rider contromano / Wrong-way delivery rider"
+    validations:
+      required: true
+  - type: textarea
+    id: behaviour
+    attributes:
+      label: What does it do?
+      description: How it moves, how you see it coming, how it hurts you.
+    validations:
+      required: true
+  - type: dropdown
+    id: base
+    attributes:
+      label: Closest existing behaviour
+      options:
+        - mine (static, step on it)
+        - charger (warns, then rushes at you)
+        - splash (zone that activates near you)
+        - stand (something you interact with)
+        - None of these, it needs something new
+  - type: textarea
+    id: defence
+    attributes:
+      label: How does the player beat it?
+      placeholder: "Hop over it / umbrella / stare / complain / dodge…"
+  - type: textarea
+    id: jokes
+    attributes:
+      label: Funny lines (optional)
+  - type: dropdown
+    id: level
+    attributes:
+      label: Which day / zone fits it?
+      multiple: true
+      options: [Monday – NoLo, Tuesday – Navigli, Wednesday – Porta Venezia, Thursday – Centrale, Friday – Corso Como, Saturday – Design Week, Sunday – Home, Any]

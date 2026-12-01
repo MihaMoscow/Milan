@@ -1,0 +1,25 @@
+{
+  "name": "milano-da-schivare",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A satirical arcade game about surviving the sidewalks of Milan. / Un arcade satirico sulla sopravvivenza sui marciapiedi di Milano.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host",
+    "test": "vitest run",
+    "validate": "node scripts/validate-content.mjs",
+    "check": "npm run validate && tsc --noEmit && vitest run"
+  },
+  "dependencies": {
+    "phaser": "3.90.0"
+  },
+  "devDependencies": {
+    "ajv": "8.20.0",
+    "typescript": "5.9.3",
+    "vite": "8.4.0",
+    "vitest": "5.1.2"
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "$schema": "../../schemas/hazard.schema.json",
+  "id": "bucket",
+  "name": "hazard.bucket.name",
+  "label": "hazard.bucket.label",
+  "behaviour": "splash",
+  "damageType": "water",
+  "size": {
+    "w": 18,
+    "h": 20
+  },
+  "color": "#5B87A6",
+  "effects": {
+    "shoes": -30,
+    "nerves": -8
+  },
+  "params": {
+    "triggerAhead": 110,
+    "telegraph": 0.9,
+    "duration": 0.7,
+    "zoneW": 96,
+    "zoneH": 64
+  },
+  "lines": {
+    "onSpawn": [
+      "radio.bucket.1",
+      "radio.bucket.2",
+      "radio.bucket.3"
+    ]
+  },
+  "authors": [
+    "Milano da Schivare team"
+  ],
+  "sprite": "bucket"
+}

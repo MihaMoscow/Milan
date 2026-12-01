@@ -1,0 +1,55 @@
+{
+  "$schema": "../../schemas/sprite.schema.json",
+  "id": "aznaram",
+  "description": "Meme-accurate outfit, no logos: cap, black tracksuit with white stripes, gold chain, crossbody bag, white sneakers, e-scooter, speaker.",
+  "scale": 2,
+  "frames": {
+    "ride1": [
+      ".....KKKK.....",
+      "....KKKKKK....",
+      "...KKKKKKKK...",
+      "....ssssss....",
+      "....sKssKs....",
+      "....ssssss....",
+      "...KKyyyyKK...",
+      "..KwKKyyKKwK..",
+      "gggggggggggggg",
+      "..KwKGGgKKwK..",
+      "..sKKGGGgKKs..",
+      "...KKKKgKKK...",
+      "...KKKKgKKKrr.",
+      "...KK..g.KKrr.",
+      "...KK..g.KKrr.",
+      "...KK..g.KK...",
+      "..www..g.www..",
+      ".kkkkkkkkkkkk.",
+      "......kk......",
+      ".............."
+    ],
+    "ride2": [
+      ".....KKKK.....",
+      "....KKKKKK....",
+      "...KKKKKKKK...",
+      "....ssssss....",
+      "....sKssKs....",
+      "....ssssss....",
+      "...KKyyyyKK...",
+      "..KwKKyyKKwK..",
+      "gggggggggggggg",
+      "..KwKGGgKKwK..",
+      "..sKKGGGgKKs..",
+      "...KKKKgKKK...",
+      "...KKKKgKKKoo.",
+      "...KK..g.KKyy.",
+      "...KK..g.KKoo.",
+      "...KK..g.KK...",
+      "..www..g.www..",
+      ".kkkkkkkkkkkk.",
+      "..............",
+      "......kk......"
+    ]
+  },
+  "authors": [
+    "Milano da Schivare team"
+  ]
+}

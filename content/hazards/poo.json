@@ -1,0 +1,30 @@
+{
+  "$schema": "../../schemas/hazard.schema.json",
+  "id": "poo",
+  "name": "hazard.poo.name",
+  "label": "hazard.poo.label",
+  "behaviour": "mine",
+  "damageType": "ground",
+  "size": {
+    "w": 20,
+    "h": 16
+  },
+  "color": "#6B3F1D",
+  "effects": {
+    "shoes": -25,
+    "nerves": -5,
+    "skid": 1
+  },
+  "lines": {
+    "onHit": [
+      "radio.poo.1",
+      "radio.poo.2",
+      "radio.poo.3",
+      "radio.poo.4"
+    ]
+  },
+  "authors": [
+    "Milano da Schivare team"
+  ],
+  "sprite": "poo"
+}

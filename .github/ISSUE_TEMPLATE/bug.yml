@@ -1,0 +1,20 @@
+name: "🐛 Bug"
+description: Something broken (not Milan, the game).
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and browser
+      placeholder: "iPhone 13, Safari"
+  - type: input
+    id: seed
+    attributes:
+      label: Day number (seed)
+      description: Shown on the title and end screens. It lets us replay your exact street.

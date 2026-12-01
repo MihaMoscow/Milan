@@ -1,0 +1,65 @@
+{
+  "$schema": "../../schemas/sprite.schema.json",
+  "id": "sciura",
+  "description": "La Sciura: blond bob, sunglasses, fur coat, pearls, handbag. 'chat': sunglasses up, gossiping.",
+  "scale": 2,
+  "frames": {
+    "idle": [
+      ".....mmmmmm.....",
+      "....mmmmmmmm....",
+      "...mmmmmmmmmm...",
+      "...mmssssssmm...",
+      "...mkkkskkkkm...",
+      "...mmssssssmm...",
+      "....msrrrrsm....",
+      ".....ssssss.....",
+      "...ffccccccff...",
+      "..ffffffffffff..",
+      ".fffFffffffFfff.",
+      ".fffFffffffFfff.",
+      ".sffFffffffFffs.",
+      ".vvfFffffffFff..",
+      "vvvvFffffffFff..",
+      "vvvvFffffffFff..",
+      ".vvfFffffffFff..",
+      "..ffffffffffff..",
+      "...FFFFFFFFFF...",
+      "....dd....dd....",
+      "....dd....dd....",
+      "...kkk....kkk..."
+    ],
+    "chat": [
+      ".....mmmmmm.....",
+      "....mmmmmmmm....",
+      "...mmmmmmmmmm...",
+      "...mkkkkkkkkm...",
+      "...mskssssksm...",
+      "...mmssssssmm...",
+      "....msrkkrsm....",
+      ".....ssssss.....",
+      "...ffccccccff...",
+      "..ffffffffffff..",
+      ".fffFffffffFfff.",
+      ".fffFffffffFfff.",
+      ".sffFffffffFffs.",
+      ".vvfFffffffFff..",
+      "vvvvFffffffFff..",
+      "vvvvFffffffFff..",
+      ".vvfFffffffFff..",
+      "..ffffffffffff..",
+      "...FFFFFFFFFF...",
+      "....dd....dd....",
+      "....dd....dd....",
+      "...kkk....kkk..."
+    ]
+  },
+  "variants": {
+    "angry": {
+      "s": "#F2907A",
+      "S": "#D9705A"
+    }
+  },
+  "authors": [
+    "Milano da Schivare team"
+  ]
+}

@@ -1,0 +1,86 @@
+{
+  "$schema": "../../schemas/boss.schema.json",
+  "id": "sciura",
+  "script": "sciura",
+  "name": "boss.sciura.name",
+  "patience": 100,
+  "music": "boss",
+  "sprites": {
+    "boss": "sciura",
+    "minion": "dog",
+    "minionVariants": [
+      "base",
+      "white",
+      "black"
+    ]
+  },
+  "params": {
+    "leash": 250,
+    "chatTime": 3.2,
+    "damage": 34,
+    "complainRange": 230,
+    "tripNerves": -8,
+    "tripStun": 0.6,
+    "tripCooldown": 1.2,
+    "leashHit": 9,
+    "introTime": 2.6,
+    "outroTime": 2.2
+  },
+  "phases": [
+    {
+      "until": 67,
+      "speed": 0.8,
+      "amp": 0.75,
+      "pooEvery": [
+        3,
+        4.5
+      ]
+    },
+    {
+      "until": 34,
+      "speed": 1.25,
+      "amp": 0.95,
+      "pooEvery": [
+        2.4,
+        3.6
+      ]
+    },
+    {
+      "until": 0,
+      "speed": 1.6,
+      "amp": 1.1,
+      "pooEvery": [
+        1.8,
+        2.8
+      ],
+      "web": true
+    }
+  ],
+  "lines": {
+    "intro": [
+      "boss.sciura.intro.1",
+      "boss.sciura.intro.2"
+    ],
+    "taunt": [
+      "boss.sciura.taunt.1",
+      "boss.sciura.taunt.2",
+      "boss.sciura.taunt.3"
+    ],
+    "chat": [
+      "boss.sciura.chat.1",
+      "boss.sciura.chat.2",
+      "boss.sciura.chat.3"
+    ],
+    "hurt": [
+      "boss.sciura.hurt.1",
+      "boss.sciura.hurt.2",
+      "boss.sciura.hurt.3"
+    ],
+    "defeat": [
+      "boss.sciura.defeat.1"
+    ]
+  },
+  "authors": [
+    "Milano da Schivare team"
+  ]
+}

@@ -1,0 +1,24 @@
+name: "🗺️ Level idea"
+description: Propose a new level, neighbourhood or boss.
+labels: ["content", "level"]
+body:
+  - type: input
+    id: zone
+    attributes:
+      label: Neighbourhood / setting
+      placeholder: "Isola, Città Studi, Linate, the M1 at 8:15…"
+    validations:
+      required: true
+  - type: textarea
+    id: hazards
+    attributes:
+      label: Featured hazards
+  - type: textarea
+    id: boss
+    attributes:
+      label: Boss idea (optional)
+      description: What it does, how it warns you, how you wear down its patience.
+  - type: textarea
+    id: why
+    attributes:
+      label: Why it's funny / true

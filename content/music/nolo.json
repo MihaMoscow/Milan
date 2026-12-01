@@ -1,0 +1,27 @@
+{
+  "$schema": "../../schemas/music.schema.json",
+  "id": "nolo",
+  "description": "Monday morning in NoLo: cheerful on the surface, slightly anxious underneath.",
+  "bpm": 132,
+  "stepsPerBeat": 4,
+  "channels": [
+    {
+      "wave": "triangle",
+      "volume": 0.5,
+      "notes": "A2 . A3 . A2 . A3 . A2 . A3 . A2 . A3 . F2 . F3 . F2 . F3 . F2 . F3 . F2 . F3 . C3 . C4 . C3 . C4 . C3 . C4 . C3 . C4 . E2 . E3 . E2 . E3 . E2 . E3 . E2 . E3 ."
+    },
+    {
+      "wave": "square",
+      "volume": 0.16,
+      "notes": "A4 . C5 . E5 . A5 . G5 . E5 . C5 . E5 . F5 . . . A5 . F5 . C5 . . . A4 . . . G4 . . . C5 . E5 . G5 . C6 . B5 . G5 . E5 . G5 . G#5 . . . B5 . . . E5 . D5 ."
+    },
+    {
+      "wave": "drums",
+      "volume": 0.35,
+      "notes": "x . h . s . h . x . x . s . h h x . h . s . h . x . x . s . h h x . h . s . h . x . x . s . h h x . h . s . h . x . x . s . h h"
+    }
+  ],
+  "authors": [
+    "Milano da Schivare team"
+  ]
+}

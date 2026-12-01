@@ -1,0 +1,179 @@
+{
+  "$schema": "../../schemas/level.schema.json",
+  "id": "mon-nolo",
+  "order": 1,
+  "day": "level.mon-nolo.day",
+  "zone": "level.mon-nolo.zone",
+  "length": 5400,
+  "startClock": 510,
+  "deadlineClock": 540,
+  "secondsPerMinute": 4,
+  "speeds": {
+    "base": 70,
+    "hurry": 120,
+    "slow": 22,
+    "strafe": 190
+  },
+  "lanes": [
+    {
+      "id": "wall",
+      "from": 0,
+      "to": 56,
+      "color": "#B89D78",
+      "walkable": false
+    },
+    {
+      "id": "sidewalk",
+      "from": 56,
+      "to": 196,
+      "color": "#A19E96",
+      "walkable": true
+    },
+    {
+      "id": "curb",
+      "from": 196,
+      "to": 200,
+      "color": "#D9D6CE",
+      "walkable": true
+    },
+    {
+      "id": "parking",
+      "from": 200,
+      "to": 256,
+      "color": "#44464D",
+      "walkable": true
+    },
+    {
+      "id": "bike",
+      "from": 256,
+      "to": 294,
+      "color": "#8E4434",
+      "walkable": true
+    },
+    {
+      "id": "road",
+      "from": 294,
+      "to": 390,
+      "color": "#34363C",
+      "walkable": false
+    }
+  ],
+  "spawns": [
+    {
+      "at": 260,
+      "hazard": "poo",
+      "x": 126
+    },
+    {
+      "at": 520,
+      "hazard": "umbrellaStand",
+      "lane": "sidewalk",
+      "x": 70
+    },
+    {
+      "at": 700,
+      "hazard": "bucket",
+      "x": 46
+    },
+    {
+      "at": 1100,
+      "hazard": "aznaram",
+      "lane": "sidewalk"
+    },
+    {
+      "at": 1900,
+      "hazard": "umbrellaStand",
+      "x": 70
+    },
+    {
+      "at": 2300,
+      "hazard": "bucket",
+      "x": 46
+    },
+    {
+      "at": 2700,
+      "hazard": "aznaram",
+      "lane": "sidewalk"
+    },
+    {
+      "at": 3000,
+      "hazard": "aznaram",
+      "lane": "bike"
+    },
+    {
+      "at": 3600,
+      "hazard": "bucket",
+      "x": 46
+    },
+    {
+      "at": 4200,
+      "hazard": "aznaram",
+      "lane": "sidewalk"
+    }
+  ],
+  "random": [
+    {
+      "hazard": "poo",
+      "lane": "sidewalk",
+      "every": [
+        120,
+        260
+      ],
+      "from": 400,
+      "to": 4300
+    },
+    {
+      "hazard": "poo",
+      "lane": "parking",
+      "every": [
+        300,
+        600
+      ],
+      "from": 800,
+      "to": 4300
+    },
+    {
+      "hazard": "poo",
+      "lane": "sidewalk",
+      "every": [
+        140,
+        240
+      ],
+      "from": 4700,
+      "to": 5300
+    }
+  ],
+  "narration": {
+    "start": [
+      "radio.start.1",
+      "radio.start.2"
+    ],
+    "idle": [
+      "radio.idle.1",
+      "radio.idle.2",
+      "radio.idle.3",
+      "radio.idle.4",
+      "radio.idle.5",
+      "radio.idle.6",
+      "radio.idle.7"
+    ],
+    "idleEvery": [
+      11,
+      18
+    ],
+    "bossStart": [
+      "radio.boss.start"
+    ],
+    "bossEnd": [
+      "radio.boss.end"
+    ]
+  },
+  "authors": [
+    "Milano da Schivare team"
+  ],
+  "music": "nolo",
+  "boss": {
+    "id": "sciura",
+    "at": 4500
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "$schema": "../../schemas/sprite.schema.json",
+  "id": "poo",
+  "description": "Dog poo. Step on it with the left foot for luck.",
+  "scale": 2,
+  "frames": {
+    "idle": [
+      "....b.....",
+      "....bb....",
+      "...bbbb...",
+      "...bubb...",
+      "..bbbbbb..",
+      "..bbbubbb.",
+      ".BBBBBBBB.",
+      "..BBBBBB.."
+    ],
+    "squashed": [
+      "..bbbbbbb...",
+      ".bbbbubbbbb.",
+      "BBBBBBBBBBBB",
+      ".BBBBBBBBBB."
+    ]
+  },
+  "authors": [
+    "Milano da Schivare team"
+  ]
+}
