@@ -1,0 +1,51 @@
+{
+  "$schema": "../../schemas/sprite.schema.json",
+  "id": "dog",
+  "description": "One of the Sciura's dogs. Faces right; the game flips it.",
+  "scale": 2,
+  "frames": {
+    "walk1": [
+      "........LL..",
+      "........llL.",
+      ".l.....lllkl",
+      "..llllllll..",
+      "..llllllll..",
+      "..l.l..l.l..",
+      "..l.l..l.l..",
+      "............"
+    ],
+    "walk2": [
+      "........LL..",
+      "........llL.",
+      ".l.....lllkl",
+      "..llllllll..",
+      "..llllllll..",
+      "...ll...ll..",
+      "..l..l.l..l.",
+      "............"
+    ],
+    "sit": [
+      "........LL..",
+      "........llL.",
+      ".......lllkl",
+      "....lllllll.",
+      "...lllllll..",
+      "..llllll.l..",
+      "..ll....l...",
+      "............"
+    ]
+  },
+  "variants": {
+    "white": {
+      "l": "#EDE8DC",
+      "L": "#BDB6A6"
+    },
+    "black": {
+      "l": "#3A3A3A",
+      "L": "#1A1A1A"
+    }
+  },
+  "authors": [
+    "Milano da Schivare team"
+  ]
+}

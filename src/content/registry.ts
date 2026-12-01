@@ -1,12 +1,22 @@
 // Auto-discovers every JSON file under content/. Contributors just drop a file
 // in the right folder — no code changes needed to register it.
-import type { HazardDef, LevelDef, Lang, Strings } from './types';
+import paletteFile from '../../content/palette.json';
+import type { BossDef, HazardDef, LevelDef, Lang, MusicDef, SimContent, SpriteDef, Strings } from './types';
 
 const hazardFiles = import.meta.glob<HazardDef>('../../content/hazards/*.json', { eager: true, import: 'default' });
 const levelFiles = import.meta.glob<LevelDef>('../../content/levels/*.json', { eager: true, import: 'default' });
+const spriteFiles = import.meta.glob<SpriteDef>('../../content/sprites/*.json', { eager: true, import: 'default' });
+const musicFiles = import.meta.glob<MusicDef>('../../content/music/*.json', { eager: true, import: 'default' });
+const bossFiles = import.meta.glob<BossDef>('../../content/bosses/*.json', { eager: true, import: 'default' });
 const stringFiles = import.meta.glob<Strings>('../../content/i18n/*.json', { eager: true, import: 'default' });
 
 export const hazards: Map<string, HazardDef> = new Map(Object.values(hazardFiles).map((h) => [h.id, h]));
+
+export const bosses: Map<string, BossDef> = new Map(Object.values(bossFiles).map((b) => [b.id, b]));
+export const sprites: Map<string, SpriteDef> = new Map(Object.values(spriteFiles).map((s) => [s.id, s]));
+export const music: Map<string, MusicDef> = new Map(Object.values(musicFiles).map((m) => [m.id, m]));
+export const palette: Record<string, string> = paletteFile.colors;
+export const simContent: SimContent = { hazards, bosses };
 
 export const levels: LevelDef[] = Object.values(levelFiles).sort((a, b) => a.order - b.order);
 

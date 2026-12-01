@@ -1,0 +1,22 @@
+{
+  "$schema": "../../schemas/sprite.schema.json",
+  "id": "bucket",
+  "description": "The portinaia's mop bucket.",
+  "scale": 2,
+  "frames": {
+    "idle": [
+      "..ggggg..",
+      ".g.....g.",
+      "kkkkkkkkk",
+      "keeeeeeek",
+      "keeeeeeek",
+      ".keeeeek.",
+      ".keeeeek.",
+      ".kEEEEEk.",
+      "..kkkkk.."
+    ]
+  },
+  "authors": [
+    "Milano da Schivare team"
+  ]
+}

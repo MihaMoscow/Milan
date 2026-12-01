@@ -90,14 +90,78 @@ issue: new behaviours are TypeScript in `src/sim/world.ts`.
 - `random` sprinkles hazards with the level's seed: one every `[min, max]` px.
   The same seed always produces the same street.
 
+To test a spot in a level without walking there, add `?start=<distance>` to
+the URL, e.g. `http://localhost:5173/?start=4400` to begin just before the boss.
+
 Balance tips: at base speed you walk 70 px/s. A level should be finishable at
 normal pace with a couple of minutes to spare, and give the player around 1.5
 seconds between big threats.
 
-## 4. Art (from M2)
+## 4. Sprites (`content/sprites/<id>.json`)
 
-- Sprites: PNG, 16×16 or 16×24 base grid, drawn at 1× and scaled by the game.
-- Use the shared palette (coming as `content/palette.png`). No anti-aliasing.
-- Characters are caricatures of **behaviour and outfit**, not of ethnicity:
-  every human NPC uses the same skin-tone palette.
-- No real logos. Make it generic but recognisable.
+Pixel art is **text**: each frame is a list of rows, and each character is a
+colour from [`content/palette.json`](../content/palette.json). `.` is
+transparent. All rows of a frame must be the same width. This makes art
+reviewable in a normal GitHub diff, and you can draw in any text editor.
+
+```json
+{
+  "$schema": "../../schemas/sprite.schema.json",
+  "id": "poo",
+  "scale": 2,
+  "frames": {
+    "idle": [
+      "....b.....",
+      "...bbbb...",
+      "..bbbubbb.",
+      ".BBBBBBBB."
+    ]
+  },
+  "authors": ["your-handle"]
+}
+```
+
+- `scale`: logical pixels per sprite pixel (default 2). The screen is 390 wide.
+- `palette`: optional extra colours just for this sprite, e.g. `{ "z": "#FF00FF" }`.
+- `variants`: palette swaps that the game can pick, e.g. the player's shoes
+  getting dirty or the Sciura's white and black dogs:
+  `"variants": { "white": { "l": "#EDE8DC" } }`.
+- Hook a sprite to a hazard with `"sprite": "<id>"` in the hazard file.
+- Frame names the engine looks for: hazards `idle` (mines also `squashed`),
+  chargers `ride1`/`ride2`, stands `full`/`empty`; the player `walkA`, `walkB`,
+  `hop`; dogs `walk1`, `walk2`, `sit`; the Sciura `idle`, `chat`.
+
+Prefer drawing in Aseprite or Piskel? Export a 1× PNG and open an issue: we'll
+convert it (a PNG importer is on the roadmap).
+
+**Art rules:** caricature **behaviour and outfit**, never ethnicity. Every human
+uses the same skin colours from the palette (`s`, `S`). No real logos.
+
+## 5. Music (`content/music/<id>.json`)
+
+Songs are tracker patterns: each channel is a list of steps separated by spaces.
+
+```json
+"channels": [
+  { "wave": "triangle", "volume": 0.5, "notes": "A2 . A3 . F2 . F3 ." },
+  { "wave": "drums",    "volume": 0.35, "notes": "x . h . s . h ." }
+]
+```
+
+- Notes: `C4`, `F#3`, `A#2` (sharps only). `.` = keep ringing. `-` = silence.
+- Waves: `square`, `triangle`, `sawtooth`, `sine`, `drums`.
+- Drums: `x` kick, `s` snare, `h` hi-hat.
+- All channels need the same number of steps; the pattern loops.
+- Pick a level's song with `"music": "<id>"` in the level file.
+
+## 6. Bosses (`content/bosses/<id>.json`)
+
+A boss is behaviour code in `src/sim/bosses/` plus a JSON file for everything
+tunable: patience, phases (speed, amplitude, how often the dogs poo), leash
+length, chat time, damage, sprites and all lines (`intro`, `taunt`, `chat`,
+`hurt`, `defeat`). Put it in a level with
+`"boss": { "id": "sciura", "at": 4500 }`: when the player reaches `at`, the
+street stops scrolling until she's beaten.
+
+Rebalancing the Sciura or writing her new gossip lines needs no code at all.
+A brand-new boss needs a new script: open an issue with the design first.

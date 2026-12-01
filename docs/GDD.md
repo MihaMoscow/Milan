@@ -4,7 +4,7 @@
 > *Get to the office. Alive. With clean shoes.*
 
 - **UI mockup:** https://claude.ai/artifact/6PTDrys12TEvjX3SuoBzUy (title, week map, gameplay HUD, game over, share card). It's private: share it from its Share menu if you want others to see it.
-- **Status:** M0 (design) ✅ · M1 (grey-box prototype) ✅ · next: M2 vertical slice
+- **Status:** M0 (design) ✅ · M1 (grey-box prototype) ✅ · M2 (vertical slice: Monday/NoLo) ✅ · next: M3 content
 
 ---
 
@@ -101,6 +101,10 @@ Biglietto ATM (warp a lane), Nebbia (global slow-mo, you included), Ombrello.
 
 ## 8. Bosses
 
+Implemented as an **arena**: when the player reaches the boss's distance the
+street stops scrolling and the player can move freely in a box until the boss
+is beaten. The clock keeps running.
+
 Shared rule: **the boss has a Nervi bar too.** Every boss follows the loop
 **warning → attack → weak moment**. During the weak moment, LAMENTELA and
 SGUARDO wear down the boss's patience. Three phases, each faster. The player
@@ -108,7 +112,7 @@ never shoots: they dodge, endure and complain at the right moment.
 
 | Day | Boss | Attacks | How to win |
 |---|---|---|---|
-| LUN · NoLo | **La Sciura con 3 cani** | Leashes sweep the sidewalk like tripwires; dogs leave poo in patterns; phase 3: dogs pull in different directions → a web of leashes | SGUARDO on the Sciura → she stops to chat with a neighbour, the leashes go slack → LAMENTELA the dogs |
+| LUN · NoLo | **La Sciura con 3 cani** ✅ | Leashes sweep the sidewalk like tripwires (hop over them); dogs leave poo; phase 3: leashes stretch and shrink into a web. She holds the first 30% of each leash up, so only the outer part trips you | SGUARDO → she stops to gossip (leashes go slack, a ring shows the complaint range) → get close and LAMENTELA. 3 hits |
 | MAR · Navigli | **Il Muro dello Spritz** | A crowd wall advances; gaps open and close to the beat; spilled spritz = orange slippery puddles | Rhythm: pass through gaps on the beat. Each "permesso, permesso" damages the wall |
 | MER · Porta Venezia | **La Gang degli Aznaram** | Scooter formations; the leader's speaker sets the beat, every bass drop is a charge | Survive 3 songs and the speaker battery dies. In the silence the gang is defenceless |
 | GIO · Centrale | **Il Cantiere Eterno** | The arena shrinks; an excavator arm sweeps; drills send shockwaves; the "Fine lavori" date goes up each phase | Reach the gap before it closes; LAMENTELA the foreman's office |
@@ -140,12 +144,20 @@ earnings-vs-rent screen: *"Ne mancano 1.372,30. Domani si riparte."*
 
 ```
 content/ (JSON, CC BY-SA)  ──►  src/content/registry.ts (auto-discovers files)
+  hazards, levels, bosses, i18n, sprites (text pixel art), music (tracker text)
                                         │
                      seed + inputs ──►  src/sim/world.ts  (pure, deterministic, fixed 60 Hz step)
                                         │  state + events
                                         ▼
                                 src/scenes/*  (Phaser: draws, plays sounds, reads touch)
+                                src/audio/    (WebAudio chiptune synth + step sequencer, no audio files)
 ```
+
+- **Art pipeline:** sprites are text grids over a shared palette, turned into
+  textures at boot, with palette-swap variants (dirty shoes, dog colours,
+  the Sciura turning red with anger).
+- **Audio:** sound effects are synthesised; songs are tracker patterns in JSON.
+  The aznaram's speaker thumps bass while he lines up.
 
 - **Determinism:** `World` uses only its seeded `Rng`, fixed time steps and the
   input frames, and it records every input frame. Same seed + same inputs =
@@ -184,7 +196,7 @@ See [CONTRIBUTING.md](../CONTRIBUTING.md) and [CONTENT_GUIDE.md](CONTENT_GUIDE.m
 |---|---|---|
 | M0 | Concept, GDD, UI mockup | ✅ |
 | M1 | Grey-box prototype: scrolling street, floating joystick + hop, 3 meters, poo / aznaram / bucket, umbrella theft + karma, stare, complain, bilingual UI, daily seed, game over. Data-driven content, deterministic sim, tests, CI | ✅ |
-| M2 | Vertical slice: Monday/NoLo with pixel art, audio, more narrator lines, Sciura boss | next |
-| M3 | Remaining days, all hazards, power-ups, week map, final boss | |
+| M2 | Vertical slice: Monday/NoLo with pixel art (text sprites), chiptune sound + music, idle narrator lines, Sciura boss fight, `?start=` test URL | ✅ |
+| M3 | Remaining days, all hazards, power-ups, week map, final boss | next |
 | M4 | Share card, pass-the-phone, ghosts, credits screen, left-handed mode, balancing, PWA, adaptive aspect ratio (less letterboxing on short phones) | |
 | M5 | Launch (itch.io + GitHub Pages), daily leaderboard, social push | |

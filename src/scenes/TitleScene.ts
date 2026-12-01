@@ -4,6 +4,8 @@ import { settings, saveSettings } from '../settings';
 import { dailySeed } from '../sim/rng';
 import { levels } from '../content/registry';
 import { C, CSS, W, H, button, setupCamera, txt } from '../ui/kit';
+import { audio } from '../audio/audio';
+import { spriteScale, texKey } from '../ui/sprites';
 
 export class TitleScene extends Phaser.Scene {
   constructor() {
@@ -21,7 +23,10 @@ export class TitleScene extends Phaser.Scene {
     const tagSub = sub('ui.tagline');
     if (tagSub) txt(this, W / 2, tag.y + tag.height + 2, tagSub, { size: 18, color: CSS.muted, align: 'center', wrap: 320, origin: [0.5, 0] });
 
-    button(this, 40, 320, 310, 64, t('ui.start'), () => this.scene.start('Game', { levelId: levels[0].id, seed }), {
+    button(this, 40, 320, 310, 64, t('ui.start'), () => {
+      audio.play('bell');
+      this.scene.start('Game', { levelId: levels[0].id, seed });
+    }, {
       fill: C.orange, color: CSS.bg, size: 12, subtitle: sub('ui.start'),
     });
 
@@ -37,10 +42,17 @@ export class TitleScene extends Phaser.Scene {
       saveSettings();
       this.scene.restart();
     }, { size: 7 });
+    const sound = `${t('ui.sound')}: ${settings.sound ? t('ui.yes') : t('ui.no')}`;
+    button(this, 40, 470, 310, 44, sound, () => {
+      settings.sound = !settings.sound;
+      audio.setEnabled(settings.sound);
+      saveSettings();
+      this.scene.restart();
+    }, { size: 8 });
 
-    txt(this, W / 2, 492, t('ui.controlsHint'), { size: 18, color: CSS.muted, align: 'center', wrap: 320, origin: [0.5, 0] });
-    txt(this, W / 2, 540, t('ui.keysHint'), { size: 16, color: CSS.muted, align: 'center', wrap: 320, origin: [0.5, 0] });
-    txt(this, W / 2, 590, t('ui.dailySeed', { seed }), { size: 18, color: CSS.yellow, align: 'center', origin: [0.5, 0] });
+    txt(this, W / 2, 530, t('ui.controlsHint'), { size: 18, color: CSS.muted, align: 'center', wrap: 320, origin: [0.5, 0] });
+    txt(this, W / 2, 572, t('ui.keysHint'), { size: 16, color: CSS.muted, align: 'center', wrap: 320, origin: [0.5, 0] });
+    txt(this, W / 2, 612, t('ui.dailySeed', { seed }), { size: 18, color: CSS.yellow, align: 'center', origin: [0.5, 0] });
 
     // Skyline with the Duomo, because of course.
     const g = this.add.graphics();
@@ -50,6 +62,16 @@ export class TitleScene extends Phaser.Scene {
     g.fillRect(188, 626, 14, 66);
     g.fillStyle(C.yellow).fillRect(193, 620, 4, 6);
     g.fillStyle(0x3a3d45, 0.6).fillRect(0, 720, W, 10);
+
+    // The cast, waiting for you on the sidewalk.
+    const cast: [string, string, string, number, boolean][] = [
+      ['aznaram', 'ride1', 'base', 52, false], ['player', 'walkA', 'base', 160, false],
+      ['dog', 'walk1', 'white', 262, true], ['sciura', 'idle', 'base', 304, false], ['dog', 'sit', 'base', 350, false],
+    ];
+    for (const [id, frame, variant, x, flip] of cast) {
+      const img = this.add.image(x, 770, texKey(id, frame, variant)).setOrigin(0.5, 1).setScale(spriteScale(id)).setFlipX(flip);
+      if (id === 'aznaram') this.tweens.add({ targets: img, x: 70, yoyo: true, repeat: -1, duration: 900, ease: 'Sine.easeInOut' });
+    }
 
     // News ticker
     g.fillStyle(C.yellow).fillRect(0, H - 44, W, 44);

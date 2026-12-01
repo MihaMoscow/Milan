@@ -20,7 +20,9 @@ request: someone will translate it.
 | Propose a new hazard or character | 🟢 no code | [Open a "Hazard" issue](../../issues/new?template=hazard.yml) |
 | Add a hazard that uses an existing behaviour | 🟡 JSON | `content/hazards/` — see [docs/CONTENT_GUIDE.md](docs/CONTENT_GUIDE.md) |
 | Add or tune a level | 🟡 JSON | `content/levels/` — see the guide |
-| Draw sprites | 🟡 pixel art | `content/sprites/` (from M2) — see the art rules in the guide |
+| Draw or fix sprites | 🟡 text pixel art | `content/sprites/` — see the guide |
+| Compose music | 🟡 tracker text | `content/music/` |
+| Rebalance a boss or write boss lines | 🟡 JSON | `content/bosses/` |
 | Write a new behaviour, fix bugs, improve the engine | 🔴 TypeScript | `src/` |
 
 ## Getting started
@@ -66,9 +68,13 @@ npm run check    # validates content + typechecks + runs tests (CI runs this too
 content/         ← game data (CC BY-SA). Contributors mostly work here.
   hazards/       one JSON per hazard/character
   levels/        one JSON per day
+  bosses/        boss tuning and lines
+  sprites/       pixel art as text (palette.json holds the colours)
+  music/         tracker-style songs
   i18n/          it.json + en.json — every player-facing string
 schemas/         JSON Schemas (your editor autocompletes content files from these)
-src/sim/         deterministic game rules — no Phaser here
+src/sim/         deterministic game rules — no Phaser here (bosses/ too)
+src/audio/       chiptune synth + music sequencer
 src/scenes/      Phaser screens (title, game, game over)
 src/ui/          controls, HUD helpers, look & feel
 tests/           vitest tests

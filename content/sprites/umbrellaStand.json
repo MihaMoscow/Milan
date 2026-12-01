@@ -1,0 +1,39 @@
+{
+  "$schema": "../../schemas/sprite.schema.json",
+  "id": "umbrellaStand",
+  "description": "Umbrella stand outside a bar. Steal one!",
+  "scale": 2,
+  "frames": {
+    "full": [
+      ".rr..nn..yy.",
+      "..r...n...y.",
+      "..r...n...y.",
+      "..R...N...o.",
+      "..R...N...o.",
+      ".kkkkkkkkkk.",
+      ".kttttttttk.",
+      ".kTttttttTk.",
+      ".kTttttttTk.",
+      ".kTttttttTk.",
+      ".kTTTTTTTTk.",
+      ".kkkkkkkkkk."
+    ],
+    "empty": [
+      "............",
+      "............",
+      "............",
+      "............",
+      "............",
+      ".kkkkkkkkkk.",
+      ".kttttttttk.",
+      ".kTttttttTk.",
+      ".kTttttttTk.",
+      ".kTttttttTk.",
+      ".kTTTTTTTTk.",
+      ".kkkkkkkkkk."
+    ]
+  },
+  "authors": [
+    "Milano da Schivare team"
+  ]
+}

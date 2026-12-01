@@ -6,8 +6,9 @@
  * Coordinates: x = pixels across the street (0..390, left = building wall).
  *              d = distance walked from home in pixels (grows towards the office).
  */
-import type { Effects, HazardDef, LevelDef } from '../content/types';
+import type { Effects, HazardDef, LevelDef, SimContent } from '../content/types';
 import { Rng } from './rng';
+import { SciuraBoss, type BossHost } from './bosses/sciura';
 
 export const DT = 1 / 60;
 export const PLAYER_W = 22;
@@ -62,12 +63,15 @@ export interface Entity {
 
 export type EventType =
   | 'narrate' | 'hit' | 'nearMiss' | 'luck' | 'blocked' | 'stolen' | 'caught'
-  | 'frozen' | 'noTarget' | 'complain' | 'hop' | 'umbrella';
+  | 'frozen' | 'noTarget' | 'complain' | 'hop' | 'umbrella'
+  | 'trip' | 'bossStart' | 'bossChat' | 'bossHit' | 'bossDown' | 'bossGone';
 
 export interface GameEvent {
   type: EventType;
   key?: string;
   entity?: number;
+  /** i18n key of who is talking (narrator if absent). */
+  speaker?: string;
 }
 
 export type EndReason = 'arrived' | 'late' | 'shoes' | 'nerves';
@@ -81,6 +85,8 @@ export interface Stats {
   umbrellas: number;
   complaints: number;
   stares: number;
+  trips: number;
+  boss: number;
 }
 
 interface QueuedSpawn {
@@ -93,7 +99,7 @@ interface QueuedSpawn {
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
-export class World {
+export class World implements BossHost {
   readonly rng: Rng;
   tick = 0;
   /** Real seconds simulated. */
@@ -108,7 +114,11 @@ export class World {
   entities: Entity[] = [];
   /** Events produced by the last step only. */
   events: GameEvent[] = [];
-  stats: Stats = { poo: 0, leftFoot: 0, nearMisses: 0, hits: 0, splashes: 0, umbrellas: 0, complaints: 0, stares: 0 };
+  stats: Stats = { poo: 0, leftFoot: 0, nearMisses: 0, hits: 0, splashes: 0, umbrellas: 0, complaints: 0, stares: 0, trips: 0, boss: 0 };
+  /** The active boss, while the fight (including intro/outro) is on. */
+  boss: SciuraBoss | null = null;
+  private bossDone = false;
+  private nextIdle = Infinity;
   ended: EndReason | null = null;
   /** After the run: did karma catch up with you (your umbrella got stolen)? */
   karmaStruck: boolean | null = null;
@@ -121,12 +131,18 @@ export class World {
   readonly walkMin: number;
   readonly walkMax: number;
 
+  readonly hazards: Map<string, HazardDef>;
+
   constructor(
     readonly level: LevelDef,
-    readonly hazards: Map<string, HazardDef>,
+    readonly content: SimContent,
     readonly seed: number,
+    /** Dev/testing only: start the walk at this distance (skips earlier spawns). */
+    opts: { startAt?: number } = {},
   ) {
+    this.hazards = content.hazards;
     this.rng = new Rng(seed);
+    if (level.boss && !content.bosses.has(level.boss.id)) throw new Error(`Level ${level.id}: unknown boss "${level.boss.id}"`);
     const walk = level.lanes.filter((l) => l.walkable);
     this.walkMin = Math.min(...walk.map((l) => l.from));
     this.walkMax = Math.max(...walk.map((l) => l.to));
@@ -134,7 +150,12 @@ export class World {
     this.player.x = (sidewalk.from + sidewalk.to) / 2;
     this.player.speed = level.speeds.base;
     this.buildQueue();
+    if (opts.startAt) {
+      this.player.d = opts.startAt;
+      while (this.qi < this.queue.length && this.queue[this.qi].at < opts.startAt) this.qi++;
+    }
     this.narrate(level.narration?.start);
+    this.scheduleIdle(6);
   }
 
   // ---------- derived state ----------
@@ -152,6 +173,10 @@ export class World {
   }
   get score(): number {
     return Math.floor(this.player.d / 10) + this.bonus;
+  }
+  /** The distance the camera centres on: the player, or the boss arena while fighting. */
+  get cameraD(): number {
+    return this.boss ? this.boss.arenaD : this.player.d;
   }
   get airborne(): boolean {
     return this.player.hop > 0;
@@ -183,6 +208,8 @@ export class World {
     this.updateTimers();
     this.handleActions(input);
     this.movePlayer(input);
+    this.updateBoss();
+    this.updateIdle();
     this.activateSpawns();
     for (const e of this.entities) this.updateEntity(e);
     this.entities = this.entities.filter((e) => e.d > this.player.d - DESPAWN_BEHIND && e.x > -100 && e.x < 500);
@@ -248,7 +275,12 @@ export class World {
       this.emit('hop');
     }
 
-    if (input.stare && this.cooldowns.stare <= 0) {
+    if (input.stare && this.cooldowns.stare <= 0 && this.boss) {
+      if (this.boss.onStare()) {
+        this.cooldowns.stare = STARE_COOLDOWN;
+        this.stats.stares++;
+      }
+    } else if (input.stare && this.cooldowns.stare <= 0) {
       const target = this.entities
         .filter(
           (e) =>
@@ -284,6 +316,7 @@ export class World {
           this.emit('blocked', e.id);
         }
       }
+      this.boss?.onComplain();
     }
 
     if (input.umbrella) {
@@ -318,7 +351,14 @@ export class World {
     const { base, hurry, slow, strafe } = this.level.speeds;
     const mx = clamp(input.mx, -1, 1);
     const my = clamp(input.my, -1, 1);
-    if (p.stun > 0) {
+    if (this.boss) {
+      p.speed = 0;
+      if (p.stun <= 0) {
+        p.x += mx * strafe * DT;
+        p.d += my * strafe * 0.8 * DT;
+      }
+      p.d = clamp(p.d, this.boss.dMin, this.boss.dMax);
+    } else if (p.stun > 0) {
       p.speed = 0;
     } else {
       p.speed = my >= 0 ? base + (hurry - base) * my : base + (base - slow) * my;
@@ -448,7 +488,52 @@ export class World {
     }
   }
 
-  private applyEffects(fx: Effects): void {
+  private updateBoss(): void {
+    const lb = this.level.boss;
+    if (!this.boss && !this.bossDone && lb && this.player.d >= lb.at) {
+      this.narrate(this.level.narration?.bossStart);
+      this.boss = new SciuraBoss(this.content.bosses.get(lb.id)!, this, this.player.d);
+      this.emit('bossStart');
+    }
+    if (!this.boss) return;
+    this.boss.update(DT);
+    if (this.boss.state === 'gone') {
+      this.boss = null;
+      this.bossDone = true;
+      this.narrate(this.level.narration?.bossEnd);
+      this.scheduleIdle(4);
+    }
+  }
+
+  private scheduleIdle(extra = 0): void {
+    const n = this.level.narration;
+    if (!n?.idle?.length) return;
+    const [lo, hi] = n.idleEvery ?? [12, 20];
+    this.nextIdle = this.time + extra + this.rng.range(lo, hi);
+  }
+
+  private updateIdle(): void {
+    if (this.time < this.nextIdle || this.boss) return;
+    this.narrate(this.level.narration?.idle);
+    this.scheduleIdle();
+  }
+
+  /** Adds a hazard mid-run (e.g. a boss's dog leaving a present). */
+  spawnHazard(id: string, x: number, d: number): void {
+    const def = this.hazards.get(id);
+    if (!def) return;
+    this.entities.push({
+      id: this.nextId++, def, x, d, state: 'idle', t: 0, frozen: 0, vx: 0, vd: 0,
+      hit: false, passed: false, laneFrom: this.walkMin, laneTo: this.walkMax,
+    });
+  }
+
+  say(keys: string[] | undefined, speaker?: string): void {
+    const key = keys && this.rng.pick(keys);
+    if (key) this.events.push({ type: 'narrate', key, speaker });
+  }
+
+  applyEffects(fx: Effects): void {
     this.shoes = clamp(this.shoes + (fx.shoes ?? 0), 0, 100);
     this.nerves = clamp(this.nerves + (fx.nerves ?? 0), 0, 100);
     this.penaltyMinutes += fx.time ?? 0;
@@ -467,13 +552,12 @@ export class World {
     this.karmaStruck = this.karma > 0 ? this.rng.chance(Math.min(0.9, 0.35 * this.karma)) : null;
   }
 
-  private emit(type: EventType, entity?: number): void {
+  emit(type: EventType, entity?: number): void {
     this.events.push({ type, entity });
   }
 
   private narrate(keys?: string[]): void {
-    const key = keys && this.rng.pick(keys);
-    if (key) this.events.push({ type: 'narrate', key });
+    this.say(keys);
   }
 
   /** Compact fingerprint of the state — equal hashes mean identical runs. */
@@ -483,6 +567,7 @@ export class World {
     return [
       this.tick, r(p.x), r(p.d), r(this.shoes), r(this.nerves), this.bonus, this.karma, p.umbrellas,
       this.entities.length, this.ended ?? '-', this.rng.state, Object.values(this.stats).join('.'),
+      this.boss ? `${this.boss.state}:${this.boss.patience}:${r(this.boss.t)}` : this.bossDone ? 'done' : 'none',
     ].join('|');
   }
 }

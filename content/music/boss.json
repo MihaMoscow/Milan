@@ -1,0 +1,27 @@
+{
+  "$schema": "../../schemas/music.schema.json",
+  "id": "boss",
+  "description": "Boss fight: the Sciura has opinions and they are fast.",
+  "bpm": 160,
+  "stepsPerBeat": 4,
+  "channels": [
+    {
+      "wave": "sawtooth",
+      "volume": 0.22,
+      "notes": "D2 D2 D3 D2 D2 D2 D3 D2 D2 D2 D3 D2 D2 D2 D3 D2 A#1 A#1 A#2 A#1 A#1 A#1 A#2 A#1 A#1 A#1 A#2 A#1 A#1 A#1 A#2 A#1 C2 C2 C3 C2 C2 C2 C3 C2 C2 C2 C3 C2 C2 C2 C3 C2 A1 A1 A2 A1 A1 A1 A2 A1 A1 A1 A2 A1 A1 A1 A2 A1"
+    },
+    {
+      "wave": "square",
+      "volume": 0.15,
+      "notes": "D5 . D5 F5 . D5 A5 . G5 F5 E5 . F5 . D5 . A#4 . A#4 D5 . A#4 F5 . E5 D5 C5 . D5 . A#4 . C5 . C5 E5 . C5 G5 . F5 E5 D5 . E5 . C5 . A4 . C#5 . E5 . A5 . G5 . F5 . E5 . C#5 ."
+    },
+    {
+      "wave": "drums",
+      "volume": 0.4,
+      "notes": "x h s h x x s h x h s h x x s s x h s h x x s h x h s h x x s s x h s h x x s h x h s h x x s s x h s h x x s h x h s h x x s s"
+    }
+  ],
+  "authors": [
+    "Milano da Schivare team"
+  ]
+}

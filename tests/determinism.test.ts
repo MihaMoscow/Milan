@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Rng } from '../src/sim/rng';
 import { World, type InputFrame } from '../src/sim/world';
-import { getLevel, hazards } from '../src/content/registry';
+import { getLevel, simContent } from '../src/content/registry';
 
 const script = (tick: number): InputFrame => ({
   mx: Math.sin(tick / 37),
@@ -13,7 +13,7 @@ const script = (tick: number): InputFrame => ({
 });
 
 function run(seed: number, ticks = 4000): World {
-  const w = new World(getLevel('mon-nolo'), hazards, seed);
+  const w = new World(getLevel('mon-nolo'), simContent, seed);
   for (let i = 0; i < ticks && !w.ended; i++) w.step(script(i));
   return w;
 }
@@ -34,7 +34,7 @@ describe('determinism', () => {
 
   it('a recorded run replays exactly from its input log', () => {
     const original = run(777);
-    const replay = new World(getLevel('mon-nolo'), hazards, 777);
+    const replay = new World(getLevel('mon-nolo'), simContent, 777);
     for (const input of original.inputs) replay.step(input);
     expect(replay.hash()).toBe(original.hash());
   });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hazards, levels, strings } from '../src/content/registry';
+import { levels, simContent, strings } from '../src/content/registry';
 import { World } from '../src/sim/world';
 
 describe('content', () => {
@@ -11,6 +11,6 @@ describe('content', () => {
 
   it('every level builds a world with every seed we try', () => {
     expect(levels.length).toBeGreaterThan(0);
-    for (const lv of levels) for (const seed of [1, 2, 3, 20261201]) expect(() => new World(lv, hazards, seed)).not.toThrow();
+    for (const lv of levels) for (const seed of [1, 2, 3, 20261201]) expect(() => new World(lv, simContent, seed)).not.toThrow();
   });
 });

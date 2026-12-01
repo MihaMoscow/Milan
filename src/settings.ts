@@ -4,13 +4,14 @@ interface Settings {
   lang: Lang;
   subtitles: boolean;
   leftHanded: boolean;
+  sound: boolean;
 }
 
 const KEY = 'mds.settings.v1';
 
 function defaults(): Settings {
   const nav = typeof navigator !== 'undefined' ? navigator.language : 'en';
-  return { lang: nav.toLowerCase().startsWith('it') ? 'it' : 'en', subtitles: true, leftHanded: false };
+  return { lang: nav.toLowerCase().startsWith('it') ? 'it' : 'en', subtitles: true, leftHanded: false, sound: true };
 }
 
 function load(): Settings {

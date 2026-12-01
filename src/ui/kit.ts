@@ -1,5 +1,6 @@
 // Shared look & feel: palette, fonts, camera setup and menu buttons.
 import Phaser from 'phaser';
+import { audio } from '../audio/audio';
 
 export const W = 390;
 export const H = 844;
@@ -77,6 +78,7 @@ export function button(
     body.on('pointerout', () => c.setPosition(x, y));
     body.on('pointerup', () => {
       c.setPosition(x, y);
+      audio.play('click');
       onClick();
     });
   }

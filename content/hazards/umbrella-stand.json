@@ -5,10 +5,28 @@
   "label": "hazard.umbrellaStand.label",
   "behaviour": "stand",
   "damageType": "none",
-  "size": { "w": 22, "h": 26 },
+  "size": {
+    "w": 22,
+    "h": 26
+  },
   "color": "#2E7D5B",
-  "effects": { "nerves": -15 },
-  "params": { "noticeChance": 0.3, "reach": 34 },
-  "lines": { "onSteal": ["radio.steal.1"], "onCaught": ["radio.caught.1"] },
-  "authors": ["Milano da Schivare team"]
+  "effects": {
+    "nerves": -15
+  },
+  "params": {
+    "noticeChance": 0.3,
+    "reach": 34
+  },
+  "lines": {
+    "onSteal": [
+      "radio.steal.1"
+    ],
+    "onCaught": [
+      "radio.caught.1"
+    ]
+  },
+  "authors": [
+    "Milano da Schivare team"
+  ],
+  "sprite": "umbrellaStand"
 }

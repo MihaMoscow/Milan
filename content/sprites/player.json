@@ -1,0 +1,73 @@
+{
+  "$schema": "../../schemas/sprite.schema.json",
+  "id": "player",
+  "description": "The normal citizen, seen from behind. Shoe colour changes with the SHOES meter (variants).",
+  "scale": 2,
+  "frames": {
+    "walkA": [
+      "....hhhh....",
+      "...hhhhhh...",
+      "...hhhhhh...",
+      "...ShhhhS...",
+      ".....SS.....",
+      "..nnnnnnnn..",
+      ".nnnnNNnnnn.",
+      ".nnnnNNnnnn.",
+      ".nnnnNNnnnLL",
+      ".nnnnNNnnnLL",
+      ".snnnnnnnnsL",
+      "..dddddddd..",
+      "..ddd..ddd..",
+      "..ddd..ddd..",
+      "..www..ddd..",
+      ".......www.."
+    ],
+    "walkB": [
+      "....hhhh....",
+      "...hhhhhh...",
+      "...hhhhhh...",
+      "...ShhhhS...",
+      ".....SS.....",
+      "..nnnnnnnn..",
+      ".nnnnNNnnnn.",
+      ".nnnnNNnnnn.",
+      ".nnnnNNnnnLL",
+      ".nnnnNNnnnLL",
+      ".snnnnnnnnsL",
+      "..dddddddd..",
+      "..ddd..ddd..",
+      "..ddd..ddd..",
+      "..ddd..www..",
+      "..www......."
+    ],
+    "hop": [
+      "....hhhh....",
+      "...hhhhhh...",
+      "...hhhhhh...",
+      "...ShhhhS...",
+      ".....SS.....",
+      "..nnnnnnnn..",
+      ".nnnnNNnnnn.",
+      ".nnnnNNnnnn.",
+      ".nnnnNNnnnLL",
+      ".nnnnNNnnnLL",
+      ".snnnnnnnnsL",
+      "..dddddddd..",
+      "..ddd..ddd..",
+      "..www..www..",
+      "............",
+      "............"
+    ]
+  },
+  "variants": {
+    "dirty": {
+      "w": "#C9A27A"
+    },
+    "filthy": {
+      "w": "#8A5A2A"
+    }
+  },
+  "authors": [
+    "Milano da Schivare team"
+  ]
+}

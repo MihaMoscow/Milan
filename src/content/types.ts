@@ -65,8 +65,62 @@ export interface LevelDef {
   lanes: Lane[];
   spawns: SpawnDef[];
   random?: RandomSpawnDef[];
-  narration?: { start?: string[] };
+  music?: string;
+  boss?: { id: string; at: number };
+  narration?: {
+    start?: string[];
+    idle?: string[];
+    idleEvery?: [number, number];
+    bossStart?: string[];
+    bossEnd?: string[];
+  };
   authors: string[];
+}
+
+export interface SpriteDef {
+  id: string;
+  description?: string;
+  scale?: number;
+  palette?: Record<string, string>;
+  frames: Record<string, string[]>;
+  variants?: Record<string, Record<string, string>>;
+  authors: string[];
+}
+
+export interface MusicDef {
+  id: string;
+  description?: string;
+  bpm: number;
+  stepsPerBeat: number;
+  channels: { wave: 'square' | 'triangle' | 'sawtooth' | 'sine' | 'drums'; volume?: number; notes: string }[];
+  authors: string[];
+}
+
+export interface BossPhase {
+  until: number;
+  speed: number;
+  amp: number;
+  pooEvery?: [number, number];
+  web?: boolean;
+}
+
+export interface BossDef {
+  id: string;
+  script: 'sciura';
+  name: string;
+  patience: number;
+  music?: string;
+  sprites: { boss: string; minion?: string; minionVariants?: string[] };
+  params: Record<string, number>;
+  phases: BossPhase[];
+  lines: Record<string, string[]>;
+  authors: string[];
+}
+
+/** Everything the simulation needs besides the level itself. */
+export interface SimContent {
+  hazards: Map<string, HazardDef>;
+  bosses: Map<string, BossDef>;
 }
 
 export type Lang = 'it' | 'en';

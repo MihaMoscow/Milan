@@ -5,10 +5,32 @@
   "label": "hazard.aznaram.label",
   "behaviour": "charger",
   "damageType": "body",
-  "size": { "w": 30, "h": 44 },
+  "size": {
+    "w": 30,
+    "h": 44
+  },
   "color": "#111111",
-  "effects": { "nerves": -30, "shoes": -5, "time": 1, "stun": 0.8 },
-  "params": { "speed": 330, "telegraph": 1.3, "triggerAhead": 520, "nearMiss": 26 },
-  "lines": { "onSpawn": ["radio.aznaram.1", "radio.aznaram.2"] },
-  "authors": ["Milano da Schivare team"]
+  "effects": {
+    "nerves": -30,
+    "shoes": -5,
+    "time": 1,
+    "stun": 0.8
+  },
+  "params": {
+    "speed": 330,
+    "telegraph": 1.3,
+    "triggerAhead": 520,
+    "nearMiss": 26
+  },
+  "lines": {
+    "onSpawn": [
+      "radio.aznaram.1",
+      "radio.aznaram.2",
+      "radio.aznaram.3"
+    ]
+  },
+  "authors": [
+    "Milano da Schivare team"
+  ],
+  "sprite": "aznaram"
 }

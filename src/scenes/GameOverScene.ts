@@ -11,6 +11,7 @@ interface EndData {
   score: number;
   karmaStruck: boolean | null;
   clock: number;
+  hadBoss?: boolean;
 }
 
 export class GameOverScene extends Phaser.Scene {
@@ -50,32 +51,36 @@ export class GameOverScene extends Phaser.Scene {
       ['end.stats.splashes', `${s.splashes}`],
       ['end.stats.umbrellas', `${s.umbrellas}`],
       ['end.stats.complaints', `${s.complaints}`],
+      ...(d.hadBoss ? ([['end.stats.trips', `${s.trips}`], ['end.stats.boss', s.boss ? t('ui.yes') : t('ui.no')]] as [string, string][]) : []),
       ['end.stats.score', `${d.score}`],
     ];
     rows.forEach(([key, val], i) => {
-      const y = Math.max(250, 150 + cardH + 16) + i * 30;
+      const y = Math.max(250, 150 + cardH + 16) + i * 27;
       const indent = key === 'end.stats.leftFoot' ? 16 : 0;
       txt(this, 28 + indent, y, (indent ? '↳ ' : '') + t(key), { size: 21, color: indent ? CSS.muted : CSS.cream });
       txt(this, 362, y, val, { size: 22, color: key === 'end.stats.score' ? CSS.yellow : CSS.cream, origin: [1, 0] });
-      g.fillStyle(0x3a3d45).fillRect(28, y + 26, 334, 1);
+      g.fillStyle(0x3a3d45).fillRect(28, y + 24, 334, 1);
     });
 
     // Karma: the umbrella you stole may be stolen from you.
+    let afterY = Math.max(250, 150 + cardH + 16) + rows.length * 27;
     if (d.karmaStruck !== null) {
       const key = d.karmaStruck ? 'end.karma.lost' : 'end.karma.safe';
-      const top = Math.max(498, 150 + cardH + 16 + rows.length * 30 + 8);
+      const top = Math.max(498, 150 + cardH + 16 + rows.length * 27 + 6);
       const k1 = txt(this, 30, top + 6, t(key), { size: 19, color: CSS.bg, wrap: 330 }).setDepth(1);
       const ks = sub(key);
       let kb = k1.y + k1.height;
       if (ks) kb = txt(this, 30, kb + 2, ks, { size: 15, color: '#3a3326', wrap: 330 }).setDepth(1).getBottomRight().y;
       g.fillStyle(C.yellow).fillRect(20, top, 350, kb - top + 8);
       g.lineStyle(3, C.ink).strokeRect(20, top, 350, kb - top + 8);
+      afterY = kb + 8;
     }
 
-    button(this, 30, 610, 330, 58, t('ui.retry'), () => this.scene.start('Game', { levelId: d.levelId, seed: d.seed }), {
+    const by = Math.max(610, afterY + 16);
+    button(this, 30, by, 330, 58, t('ui.retry'), () => this.scene.start('Game', { levelId: d.levelId, seed: d.seed }), {
       fill: C.orange, color: CSS.bg, size: 12, subtitle: sub('ui.retry'),
     });
-    button(this, 30, 690, 330, 52, t('ui.menu'), () => this.scene.start('Title'));
-    txt(this, W / 2, 770, t('ui.dailySeed', { seed: d.seed }), { size: 17, color: CSS.muted, origin: [0.5, 0] });
+    button(this, 30, by + 74, 330, 52, t('ui.menu'), () => this.scene.start('Title'));
+    txt(this, W / 2, by + 144, t('ui.dailySeed', { seed: d.seed }), { size: 17, color: CSS.muted, origin: [0.5, 0] });
   }
 }

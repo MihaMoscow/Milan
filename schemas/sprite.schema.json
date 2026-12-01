@@ -1,0 +1,74 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "sprite.schema.json",
+  "title": "Sprite",
+  "description": "Pixel art as text. Each frame is a list of equal-length rows; each character is a colour from content/palette.json (or this sprite's own palette). '.' is transparent.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "frames",
+    "authors"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-zA-Z0-9]*$"
+    },
+    "description": {
+      "type": "string"
+    },
+    "scale": {
+      "type": "number",
+      "minimum": 1,
+      "maximum": 6,
+      "description": "Logical pixels per sprite pixel (default 2)."
+    },
+    "palette": {
+      "type": "object",
+      "description": "Extra or overriding colours for this sprite.",
+      "propertyNames": {
+        "pattern": "^[^.]$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^#[0-9a-fA-F]{6}$"
+      }
+    },
+    "frames": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 64,
+        "items": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        }
+      }
+    },
+    "variants": {
+      "type": "object",
+      "description": "Palette swaps, e.g. a white dog or dirty shoes.",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        }
+      }
+    },
+    "authors": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

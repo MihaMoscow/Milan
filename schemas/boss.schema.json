@@ -1,0 +1,126 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "boss.schema.json",
+  "title": "Boss",
+  "description": "A boss encounter. `script` picks the behaviour code in src/sim/bosses/; everything else is tuning and text.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "script",
+    "name",
+    "patience",
+    "params",
+    "phases",
+    "lines",
+    "sprites",
+    "authors"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-zA-Z0-9]*$"
+    },
+    "script": {
+      "enum": [
+        "sciura"
+      ]
+    },
+    "name": {
+      "type": "string",
+      "description": "i18n key."
+    },
+    "patience": {
+      "type": "number",
+      "minimum": 1,
+      "description": "The boss's Nervi bar."
+    },
+    "music": {
+      "type": "string"
+    },
+    "sprites": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "boss"
+      ],
+      "properties": {
+        "boss": {
+          "type": "string"
+        },
+        "minion": {
+          "type": "string"
+        },
+        "minionVariants": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "params": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "number"
+      }
+    },
+    "phases": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "until",
+          "speed",
+          "amp"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "until": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Phase lasts while patience is above this."
+          },
+          "speed": {
+            "type": "number"
+          },
+          "amp": {
+            "type": "number"
+          },
+          "pooEvery": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "type": "number",
+              "minimum": 0.5
+            }
+          },
+          "web": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "lines": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "authors": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

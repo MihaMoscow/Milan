@@ -8,7 +8,7 @@ normal citizen: dog poo, aznaram on e-scooters, mop buckets, cars parked on
 the crosswalk, and €1,400 rent. Bilingual 🇮🇹 Italian / 🇬🇧 English. Plays in
 the mobile browser.
 
-**Status:** playable grey-box prototype (milestone M1). Art, sound and bosses come next.
+**Status:** vertical slice (milestone M2): Monday in NoLo is fully playable with pixel art, chiptune music and the first boss, *La Sciura con 3 cani*.
 
 ## Play locally
 
@@ -28,6 +28,7 @@ desktop (arrows/WASD to move, Space hop, Q stare, E complain, R umbrella).
 - **OMBRELLO / RUBA!:** open an umbrella, or steal one from a bar's stand. Karma remembers.
 - Reach the office before 09:00 with your shoes and nerves intact.
 - Step in poo with your **left** foot: it brings luck.
+- Before the office, the Sciura and her three dogs block the way. Hop the leashes, STARE to make her gossip, then get close and COMPLAIN.
 
 ## Contribute
 
