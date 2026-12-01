@@ -1,0 +1,34 @@
+name: "😏 Joke / narrator line"
+description: Suggest a line for Radio Lamentela, a pop-up, or an end screen.
+labels: ["content", "joke", "good first issue"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks! Remember the golden rule: **punch at behaviour, not at people.**
+        Write in Italian, English, or both: we'll translate the missing one.
+  - type: textarea
+    id: it
+    attributes:
+      label: Italian
+      placeholder: "Il marciapiede è temporaneamente un parcheggio. Ci scusiamo per il disagio."
+  - type: textarea
+    id: en
+    attributes:
+      label: English
+      placeholder: "The sidewalk is temporarily a car park. We apologise for the inconvenience."
+  - type: dropdown
+    id: where
+    attributes:
+      label: When should it appear?
+      options:
+        - Narrator (Radio Lamentela), at level start
+        - Narrator, when a specific hazard appears
+        - Pop-up during play
+        - End-of-day screen
+        - Not sure
+  - type: input
+    id: credit
+    attributes:
+      label: Credit as
+      description: Name or handle for the in-game credits (optional).
