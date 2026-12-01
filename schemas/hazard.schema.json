@@ -1,0 +1,56 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "hazard.schema.json",
+  "title": "Hazard",
+  "description": "Anything on the street that ruins your day. Text fields are i18n keys that must exist in every content/i18n/*.json file.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "name", "label", "behaviour", "damageType", "size", "color", "effects", "authors"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "id": { "type": "string", "pattern": "^[a-z][a-zA-Z0-9]*$", "description": "Unique camelCase id, referenced by levels." },
+    "name": { "type": "string", "description": "i18n key of the display name." },
+    "label": { "type": "string", "description": "i18n key of the short grey-box label." },
+    "behaviour": {
+      "enum": ["mine", "charger", "splash", "stand"],
+      "description": "mine = static, hurts on contact; charger = telegraphs then rushes at you; splash = zone that activates when you get close; stand = interactive object (steal an umbrella)."
+    },
+    "damageType": {
+      "enum": ["ground", "body", "water", "none"],
+      "description": "ground: avoided by hopping. water: blocked by an open umbrella. body: only dodging helps."
+    },
+    "size": {
+      "type": "object", "additionalProperties": false, "required": ["w", "h"],
+      "properties": { "w": { "type": "number", "minimum": 4, "maximum": 200 }, "h": { "type": "number", "minimum": 4, "maximum": 200 } }
+    },
+    "color": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$", "description": "Grey-box colour until a sprite exists." },
+    "sprite": { "type": "string", "description": "Optional path under content/sprites/." },
+    "effects": {
+      "type": "object", "additionalProperties": false,
+      "description": "Applied to the player on hit (or when caught stealing).",
+      "properties": {
+        "shoes": { "type": "number", "maximum": 100, "minimum": -100 },
+        "nerves": { "type": "number", "maximum": 100, "minimum": -100 },
+        "time": { "type": "number", "minimum": 0, "maximum": 10, "description": "Game minutes lost." },
+        "stun": { "type": "number", "minimum": 0, "maximum": 5, "description": "Seconds you can't move." },
+        "skid": { "type": "number", "minimum": 0, "maximum": 3, "description": "Sideways slide strength." }
+      }
+    },
+    "params": {
+      "type": "object",
+      "description": "Behaviour tuning. charger: speed, telegraph, triggerAhead, nearMiss. splash: triggerAhead, telegraph, duration, zoneW, zoneH. stand: noticeChance (0-1), reach.",
+      "additionalProperties": { "type": "number" }
+    },
+    "lines": {
+      "type": "object", "additionalProperties": false,
+      "description": "Narrator lines (i18n keys) picked at random.",
+      "properties": {
+        "onSpawn": { "type": "array", "items": { "type": "string" } },
+        "onHit": { "type": "array", "items": { "type": "string" } },
+        "onSteal": { "type": "array", "items": { "type": "string" } },
+        "onCaught": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "authors": { "type": "array", "minItems": 1, "items": { "type": "string" }, "description": "Credited in the game." }
+  }
+}
