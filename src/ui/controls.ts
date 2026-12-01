@@ -1,56 +1,33 @@
 // Touch + keyboard input → one InputFrame per simulation step.
-// Left thumb: floating joystick (appears where you touch). Flick up = hop.
-// Right thumb: four action buttons.
+// Swipe anywhere: left/right = change lane, up = jump. One button: the rage complaint.
 import Phaser from 'phaser';
 import type { InputFrame } from '../sim/world';
 
-export type Action = 'hop' | 'stare' | 'complain' | 'umbrella';
+export type Action = 'left' | 'right' | 'jump' | 'rage';
 
-export interface ButtonSpec {
-  id: Action;
-  x: number;
-  y: number;
-  r: number;
-}
-
-const JOY_RADIUS = 48;
-const DEADZONE = 0.15;
-const FLICK_PX = 42;
-const FLICK_MS = 140;
-
-const clamp1 = (v: number) => Math.max(-1, Math.min(1, v));
-const dead = (v: number) => (Math.abs(v) < DEADZONE ? 0 : v);
+const SWIPE_PX = 26;
 
 export class Controls {
-  mx = 0;
-  my = 0;
-  joy: { id: number; ox: number; oy: number; x: number; y: number } | null = null;
-  /** Time each button was last pressed, for the press animation. */
-  readonly flash: Record<Action, number> = { hop: -1e9, stare: -1e9, complain: -1e9, umbrella: -1e9 };
-  readonly buttons: ButtonSpec[] = [
-    { id: 'stare', x: 252, y: 712, r: 30 },
-    { id: 'complain', x: 340, y: 712, r: 30 },
-    { id: 'umbrella', x: 252, y: 792, r: 30 },
-    { id: 'hop', x: 340, y: 792, r: 30 },
-  ];
+  /** Time each action was last triggered, for UI feedback. */
+  readonly flash: Record<Action, number> = { left: -1e9, right: -1e9, jump: -1e9, rage: -1e9 };
+  readonly rageButton = { x: 330, y: 794, r: 36 };
 
   private queued = new Set<Action>();
-  private samples: { t: number; y: number }[] = [];
+  private swipe: { id: number; x: number; y: number; used: boolean } | null = null;
   private keys: Record<string, Phaser.Input.Keyboard.Key> = {};
 
   constructor(
     private scene: Phaser.Scene,
-    private joyZone: { x0: number; x1: number; y0: number; y1: number },
     private pauseZone: { x: number; y: number; w: number; h: number },
     private onPause: () => void,
   ) {
-    scene.input.addPointer(3);
+    scene.input.addPointer(2);
     scene.input.on('pointerdown', this.down, this);
     scene.input.on('pointermove', this.move, this);
     scene.input.on('pointerup', this.up, this);
     scene.input.on('pointerupoutside', this.up, this);
     if (scene.input.keyboard) {
-      this.keys = scene.input.keyboard.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT,SPACE,Q,E,R,P,ESC') as Record<string, Phaser.Input.Keyboard.Key>;
+      this.keys = scene.input.keyboard.addKeys('A,D,W,UP,LEFT,RIGHT,SPACE,E,ENTER,P,ESC') as Record<string, Phaser.Input.Keyboard.Key>;
     }
   }
 
@@ -66,63 +43,45 @@ export class Controls {
       this.onPause();
       return;
     }
-    for (const b of this.buttons) {
-      if (Math.hypot(x - b.x, y - b.y) <= b.r + 10) {
-        this.press(b.id);
-        return;
-      }
+    const b = this.rageButton;
+    if (Math.hypot(x - b.x, y - b.y) <= b.r + 10) {
+      this.press('rage');
+      return;
     }
-    const j = this.joyZone;
-    if (!this.joy && x >= j.x0 && x <= j.x1 && y >= j.y0 && y <= j.y1) {
-      this.joy = { id: p.id, ox: x, oy: y, x, y };
-      this.samples = [{ t: this.scene.time.now, y }];
-    }
+    this.swipe = { id: p.id, x, y, used: false };
   }
 
   private move(p: Phaser.Input.Pointer): void {
-    if (!this.joy || p.id !== this.joy.id) return;
-    this.joy.x = p.worldX;
-    this.joy.y = p.worldY;
-    this.mx = dead(clamp1((this.joy.x - this.joy.ox) / JOY_RADIUS));
-    this.my = dead(clamp1(-(this.joy.y - this.joy.oy) / JOY_RADIUS));
-    const now = this.scene.time.now;
-    this.samples.push({ t: now, y: p.worldY });
-    this.samples = this.samples.filter((s) => now - s.t <= FLICK_MS);
-    if (this.samples[0].y - p.worldY > FLICK_PX) {
-      this.press('hop');
-      this.samples = [];
-    }
+    const s = this.swipe;
+    if (!s || s.used || p.id !== s.id) return;
+    const dx = p.worldX - s.x, dy = p.worldY - s.y;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE_PX) return;
+    if (Math.abs(dx) > Math.abs(dy)) this.press(dx < 0 ? 'left' : 'right');
+    else if (dy < 0) this.press('jump');
+    // One action per swipe; a new touch starts the next one. Long drags chain lane changes.
+    s.used = Math.abs(dy) >= Math.abs(dx);
+    s.x = p.worldX;
+    s.y = p.worldY;
   }
 
   private up(p: Phaser.Input.Pointer): void {
-    if (this.joy && p.id === this.joy.id) {
-      this.joy = null;
-      this.mx = 0;
-      this.my = 0;
-    }
+    if (this.swipe && p.id === this.swipe.id) this.swipe = null;
   }
 
   /** Builds the input for the next simulation step and clears one-shot actions. */
   poll(): InputFrame {
     const k = this.keys;
-    const held = (...names: string[]) => names.some((n) => k[n]?.isDown);
-    const just = (n: string) => !!k[n] && Phaser.Input.Keyboard.JustDown(k[n]);
-    let mx = this.mx, my = this.my;
-    if (held('LEFT', 'A')) mx = -1;
-    if (held('RIGHT', 'D')) mx = 1;
-    if (held('UP', 'W')) my = 1;
-    if (held('DOWN', 'S')) my = -1;
-    if (just('SPACE')) this.press('hop');
-    if (just('Q')) this.press('stare');
-    if (just('E')) this.press('complain');
-    if (just('R')) this.press('umbrella');
-    if (just('P') || just('ESC')) this.onPause();
+    const just = (...names: string[]) => names.some((n) => !!k[n] && Phaser.Input.Keyboard.JustDown(k[n]));
+    if (just('LEFT', 'A')) this.press('left');
+    if (just('RIGHT', 'D')) this.press('right');
+    if (just('UP', 'W', 'SPACE')) this.press('jump');
+    if (just('E', 'ENTER')) this.press('rage');
+    if (just('P', 'ESC')) this.onPause();
     const frame: InputFrame = {
-      mx, my,
-      hop: this.queued.has('hop'),
-      stare: this.queued.has('stare'),
-      complain: this.queued.has('complain'),
-      umbrella: this.queued.has('umbrella'),
+      left: this.queued.has('left'),
+      right: this.queued.has('right'),
+      jump: this.queued.has('jump'),
+      rage: this.queued.has('rage'),
     };
     this.queued.clear();
     return frame;

@@ -1,24 +1,19 @@
 // Renders the World and feeds it input. All game rules live in src/sim/;
-// this file draws sprites, plays sounds and handles the UI.
+// this file draws the street, plays sounds and handles the UI.
 import Phaser from 'phaser';
 import { getLevel, music, simContent } from '../content/registry';
 import { t, sub } from '../i18n';
 import { audio, type Sfx } from '../audio/audio';
-import {
-  COMPLAIN_COOLDOWN, COMPLAIN_RADIUS, DT, HOP_COOLDOWN, HOP_TIME, PLAYER_H, PLAYER_W, STARE_COOLDOWN,
-  World, type Entity, type GameEvent,
-} from '../sim/world';
-import { LEASH_HELD, type SciuraBoss } from '../sim/bosses/sciura';
-import { Controls, type Action } from '../ui/controls';
+import { DT, JUMP_TIME, PLAYER_H, PLAYER_W, RAGE_MAX, STREET_X0, World, type Entity, type GameEvent } from '../sim/world';
+import { Controls } from '../ui/controls';
 import { C, CSS, W, button, formatClock, hex, setupCamera, txt } from '../ui/kit';
 import { hasSprite, spriteScale, texKey } from '../ui/sprites';
 
 const HUD_H = 124;
 const FIELD_TOP = HUD_H;
-const FIELD_BOTTOM = 664;
-const PLAYER_SY = FIELD_TOP + 390;
-const TILE = 36;
-const CROSSWALK_EVERY = 1400;
+const FIELD_BOTTOM = 744;
+const PLAYER_SY = FIELD_BOTTOM - 140;
+const TILE = 37;
 
 export interface GameData {
   levelId: string;
@@ -32,9 +27,7 @@ export class GameScene extends Phaser.Scene {
   private acc = 0;
   private paused = false;
   private finished = false;
-  /** Smoothed camera distance (follows world.cameraD). */
-  private camD = 0;
-  private nextBass = 0;
+  private nextWarn = 0;
 
   private gField!: Phaser.GameObjects.Graphics;
   private gEnt!: Phaser.GameObjects.Graphics;
@@ -42,15 +35,11 @@ export class GameScene extends Phaser.Scene {
   private gHud!: Phaser.GameObjects.Graphics;
   private gCtrl!: Phaser.GameObjects.Graphics;
   private labels = new Map<number, Phaser.GameObjects.Text>();
-  private images = new Map<number, Phaser.GameObjects.Image>();
+  private images = new Map<string, Phaser.GameObjects.Image>();
+  private usedImages = new Set<string>();
   private playerImg!: Phaser.GameObjects.Image;
-  private bossImgs: { boss: Phaser.GameObjects.Image; minions: Phaser.GameObjects.Image[] } | null = null;
-  private bossUi!: { name: Phaser.GameObjects.Text; hint: Phaser.GameObjects.Text; bubble: Phaser.GameObjects.Text };
   private hud: Record<string, Phaser.GameObjects.Text> = {};
-  private btnLabels: Partial<Record<Action, Phaser.GameObjects.Text>> = {};
-  private umbrellaBadge!: Phaser.GameObjects.Text;
-  private joyHint!: Phaser.GameObjects.Text;
-  private officeLabel!: Phaser.GameObjects.Text;
+  private ui: Record<string, Phaser.GameObjects.Text> = {};
   private toast!: {
     box: Phaser.GameObjects.Container; bg: Phaser.GameObjects.Rectangle; name: Phaser.GameObjects.Text;
     line: Phaser.GameObjects.Text; sub: Phaser.GameObjects.Text;
@@ -70,11 +59,10 @@ export class GameScene extends Phaser.Scene {
     this.finished = false;
     this.labels = new Map();
     this.images = new Map();
-    this.bossImgs = null;
     this.toastQueue = [];
     this.toastUntil = 0;
     this.pauseLayer = undefined;
-    this.nextBass = 0;
+    this.nextWarn = 0;
   }
 
   create(): void {
@@ -82,27 +70,19 @@ export class GameScene extends Phaser.Scene {
     // ?start=4400 in the URL jumps ahead in the level, handy for testing content.
     const startAt = Number(new URLSearchParams(window.location.search).get('start')) || undefined;
     this.world = new World(getLevel(this.data0.levelId), simContent, this.data0.seed, { startAt });
-    this.camD = this.world.cameraD;
 
     this.gField = this.add.graphics().setDepth(0);
     this.gEnt = this.add.graphics().setDepth(1);
     this.gTop = this.add.graphics().setDepth(4);
-    this.officeLabel = txt(this, W / 2, 0, t('ui.office'), { pixel: true, size: 14, color: CSS.bg, origin: [0.5, 0.5] }).setDepth(2);
     this.gHud = this.add.graphics().setDepth(10);
     this.gCtrl = this.add.graphics().setDepth(10);
     this.playerImg = this.add.image(0, 0, texKey('player', 'walkA')).setScale(spriteScale('player'));
 
     this.buildHud();
-    this.buildBossUi();
-    this.buildControls();
+    this.buildUi();
     this.buildToast();
 
-    this.controls = new Controls(
-      this,
-      { x0: 0, x1: 205, y0: FIELD_TOP, y1: 844 },
-      { x: 334, y: 6, w: 48, h: 48 },
-      () => this.togglePause(),
-    );
+    this.controls = new Controls(this, { x: 334, y: 6, w: 48, h: 48 }, () => this.togglePause());
     this.events.once('shutdown', () => {
       this.controls.destroy();
       audio.stopMusic();
@@ -126,14 +106,16 @@ export class GameScene extends Phaser.Scene {
         if (this.world.ended) break;
       }
       if (this.world.ended) this.finish();
-      this.telegraphBass();
+      this.warningSounds();
     }
-    this.camD += (this.world.cameraD - this.camD) * Math.min(1, delta / 120);
+    this.usedImages.clear();
     this.gTop.clear();
+    this.gEnt.clear();
     this.drawField();
     this.drawEntities();
-    this.drawBoss();
+    this.drawRace();
     this.drawPlayer();
+    for (const [key, img] of this.images) if (!this.usedImages.has(key)) img.setVisible(false);
     this.drawHud();
     this.drawControls();
     this.updateToast();
@@ -148,17 +130,19 @@ export class GameScene extends Phaser.Scene {
     this.time.delayedCall(1100, () =>
       this.scene.start('GameOver', {
         levelId: this.data0.levelId, seed: this.data0.seed, reason: w.ended, stats: { ...w.stats },
-        score: w.score, karmaStruck: w.karmaStruck, clock: w.clock, hadBoss: !!w.level.boss,
+        score: w.score, coins: w.coins, karmaStruck: w.karmaStruck, clock: w.clock, hadBoss: !!w.level.boss,
       }),
     );
   }
 
-  /** The aznaram's speaker: bass thumps while one is lining up. */
-  private telegraphBass(): void {
-    if (!this.world.entities.some((e) => e.def.behaviour === 'charger' && e.state === 'telegraph')) return;
-    if (this.time.now < this.nextBass) return;
-    audio.play('bass');
-    this.nextBass = this.time.now + 330;
+  /** Audio warnings: bass while an aznaram lines up, the bell while a tram is coming. */
+  private warningSounds(): void {
+    if (this.time.now < this.nextWarn) return;
+    const lining = this.world.entities.filter((e) => e.def.behaviour === 'charger' && e.state === 'telegraph');
+    if (!lining.length) return;
+    const tram = lining.some((e) => e.def.params?.unblastable);
+    audio.play(tram ? 'bell' : 'bass');
+    this.nextWarn = this.time.now + (tram ? 600 : 330);
   }
 
   // ---------------------------------------------------------------- events
@@ -169,14 +153,22 @@ export class GameScene extends Phaser.Scene {
         case 'narrate':
           if (!ev.key) break;
           if (ev.speaker) {
-            // Characters talking interrupt the radio: they react to what just happened.
             this.toastQueue = this.toastQueue.filter((q) => q.speaker);
             this.toastQueue.push({ key: ev.key, speaker: ev.speaker });
-            if (this.toastQueue.length === 1) this.toastUntil = Math.min(this.toastUntil, this.time.now + 1200);
+            if (this.toastQueue.length === 1) this.toastUntil = Math.min(this.toastUntil, this.time.now + 1000);
           } else {
             this.toastQueue.push({ key: ev.key });
             if (this.toastQueue.length > 2) this.toastQueue.shift();
           }
+          break;
+        case 'coin':
+          audio.play('coin');
+          break;
+        case 'lane':
+          audio.play('lane');
+          break;
+        case 'jump':
+          audio.play('hop');
           break;
         case 'hit': {
           const e = this.entity(ev.entity);
@@ -186,6 +178,11 @@ export class GameScene extends Phaser.Scene {
           this.popup(e ? t(e.def.label) : '!', CSS.redLight);
           break;
         }
+        case 'crash':
+          audio.play('hit');
+          this.cameras.main.shake(180, 0.009);
+          this.popup(t('event.crash'), CSS.red);
+          break;
         case 'luck':
           audio.play('splat');
           audio.play('luck');
@@ -199,6 +196,9 @@ export class GameScene extends Phaser.Scene {
           audio.play('block');
           this.popup(t('event.blocked'), CSS.blueLight);
           break;
+        case 'umbrella':
+          audio.play('umbrella');
+          break;
         case 'stolen':
           audio.play('steal');
           this.popup(t('event.stolen'), CSS.green);
@@ -208,46 +208,40 @@ export class GameScene extends Phaser.Scene {
           this.cameras.main.shake(140, 0.005);
           this.popup(t('event.caught'), CSS.red);
           break;
-        case 'frozen':
-        case 'bossChat':
-          audio.play('stare');
-          this.popup(t('event.frozen'), CSS.blueLight);
+        case 'rageReady':
+          audio.play('luck');
+          this.popup(t('event.rageReady'), CSS.red);
           break;
-        case 'noTarget':
-          audio.play('click');
-          this.popup(t('event.noTarget'), CSS.muted);
-          break;
-        case 'complain':
+        case 'blast':
           audio.play('complain');
-          this.complainWave();
+          audio.play('bossHit');
+          this.blastFx();
           break;
-        case 'hop':
-          audio.play('hop');
-          break;
-        case 'umbrella':
-          audio.play('umbrella');
-          break;
-        case 'trip':
-          audio.play('trip');
-          this.cameras.main.shake(160, 0.007);
-          this.popup(t('event.trip'), CSS.redLight);
+        case 'tramIgnores':
+          this.popup(t('event.tramIgnores'), CSS.yellow, W / 2, PLAYER_SY - 100);
           break;
         case 'bossStart': {
-          const boss = this.world.boss;
           audio.play('bell');
-          audio.startMusic(music.get(boss?.def.music ?? ''));
+          audio.startMusic(music.get(this.world.race?.def.music ?? ''));
           break;
         }
-        case 'bossHit':
-          audio.play('bossHit');
-          this.cameras.main.flash(120, 255, 255, 255);
-          this.popup(t('event.bossHit'), CSS.yellow, this.world.boss?.x, this.sy(this.world.boss?.d ?? 0) + 30);
+        case 'shove':
+          audio.play('caught');
+          this.cameras.main.shake(150, 0.007);
+          this.popup(t('event.shove'), CSS.redLight);
           break;
-        case 'bossDown':
+        case 'stumble': {
+          const r = this.world.race;
+          audio.play('trip');
+          if (r) this.popup(t('event.stumble'), CSS.yellow, r.x, this.sy(r.d) - 40);
+          break;
+        }
+        case 'raceWon':
           audio.play('bossDown');
-          this.popup(t('event.bossDown'), CSS.green);
+          audio.play('bell');
           break;
-        case 'bossGone':
+        case 'raceLost':
+          audio.play('lose');
           audio.startMusic(music.get(this.world.level.music ?? ''));
           break;
       }
@@ -258,312 +252,335 @@ export class GameScene extends Phaser.Scene {
     return this.world.entities.find((x) => x.id === id);
   }
 
-  private popup(s: string, color: string, x = this.world.player.x, y = this.sy(this.world.player.d) - 40): void {
+  private popup(s: string, color: string, x = this.world.player.x, y = this.sy(this.world.player.d) - 44): void {
     const o = txt(this, x, y, s, { pixel: true, size: 9, color, origin: [0.5, 0.5] }).setDepth(6).setStroke('#000000', 4);
     o.x = Phaser.Math.Clamp(o.x, o.width / 2 + 6, W - o.width / 2 - 6);
     this.tweens.add({ targets: o, y: o.y - 46, alpha: 0, duration: 1100, ease: 'Cubic.easeOut', onComplete: () => o.destroy() });
   }
 
-  private complainWave(): void {
+  private blastFx(): void {
     const p = this.world.player;
     const y = this.sy(p.d);
-    const ring = this.add.circle(p.x, y, 10).setStrokeStyle(4, C.red).setDepth(5);
-    this.tweens.add({ targets: ring, radius: COMPLAIN_RADIUS, alpha: 0, duration: 380, onComplete: () => ring.destroy() });
-    const s = txt(this, p.x, y - 60, t('shout.complain'), { pixel: true, size: 10, color: CSS.red, origin: [0.5, 0.5] })
-      .setDepth(6).setStroke('#000000', 4);
-    s.x = Phaser.Math.Clamp(s.x, s.width / 2 + 6, W - s.width / 2 - 6);
-    this.tweens.add({ targets: s, scale: 1.25, alpha: 0, duration: 900, onComplete: () => s.destroy() });
+    this.cameras.main.flash(160, 255, 240, 220);
+    this.cameras.main.shake(220, 0.01);
+    const ring = this.add.circle(p.x, y, 10).setStrokeStyle(6, C.red).setDepth(5);
+    this.tweens.add({ targets: ring, radius: 340, alpha: 0, duration: 500, onComplete: () => ring.destroy() });
+    const s = txt(this, W / 2, y - 120, t('event.blast'), { pixel: true, size: 16, color: CSS.red, origin: [0.5, 0.5] })
+      .setDepth(6).setStroke('#000000', 6);
+    this.tweens.add({ targets: s, scale: 1.4, alpha: 0, duration: 1200, ease: 'Cubic.easeOut', onComplete: () => s.destroy() });
   }
 
-  // ---------------------------------------------------------------- field
+  // ---------------------------------------------------------------- helpers
 
-  /** Screen y of a distance. */
   private sy(d: number): number {
-    return PLAYER_SY - (d - this.camD);
+    return PLAYER_SY - (d - this.world.cameraD);
   }
+
+  /** A pooled image, shown this frame. */
+  private img(key: string, texture: string, scale: number): Phaser.GameObjects.Image {
+    let im = this.images.get(key);
+    if (!im) {
+      im = this.add.image(0, 0, texture).setScale(scale);
+      this.images.set(key, im);
+    }
+    this.usedImages.add(key);
+    return im.setTexture(texture).setScale(scale).setVisible(true).setAngle(0).setFlipX(false).setAlpha(1);
+  }
+
+  // ---------------------------------------------------------------- street
 
   private drawField(): void {
     const g = this.gField;
-    const lv = this.world.level;
-    const cd = this.camD;
-    const top = cd + (PLAYER_SY - FIELD_TOP);
-    const bottom = cd - (FIELD_BOTTOM - PLAYER_SY);
+    const w = this.world;
+    const lv = w.level;
+    const lw = w.laneW;
+    const top = w.cameraD + (PLAYER_SY - FIELD_TOP);
+    const bottom = w.cameraD - (FIELD_BOTTOM - PLAYER_SY);
+    const H = FIELD_BOTTOM - FIELD_TOP;
+    const laneL = (i: number) => STREET_X0 + i * lw;
+    const each = (step: number, offset: number, fn: (d: number, y: number) => void) => {
+      for (let d = Math.floor((bottom - offset) / step) * step + offset; d < top + step; d += step) fn(d, this.sy(d));
+    };
     g.clear();
-    for (const lane of lv.lanes) g.fillStyle(hex(lane.color)).fillRect(lane.from, FIELD_TOP, lane.to - lane.from, FIELD_BOTTOM - FIELD_TOP);
 
-    const sidewalk = lv.lanes.find((l) => l.id === 'sidewalk');
-    const road = lv.lanes.find((l) => l.id === 'road');
-    const wall = lv.lanes.find((l) => l.id === 'wall');
-    const parking = lv.lanes.find((l) => l.id === 'parking');
+    // Building facades on the far left.
+    g.fillStyle(0xb89d78).fillRect(0, FIELD_TOP, STREET_X0, H);
+    each(260, 0, (d, y) => {
+      g.fillStyle(0x3a2a1e).fillRect(4, y - 44, 16, 40);
+      const colors = [0x2e7d5b, 0xb03a2e, 0x2f4a7a];
+      g.fillStyle(colors[Math.abs(Math.round(d / 260)) % 3]).fillRect(0, y - 56, STREET_X0 + 4, 8);
+    });
 
-    if (sidewalk) {
-      g.fillStyle(0x000000, 0.08);
-      for (let d = Math.floor(bottom / TILE) * TILE; d < top + TILE; d += TILE) {
-        const y = this.sy(d);
-        if (y > FIELD_TOP && y < FIELD_BOTTOM) g.fillRect(sidewalk.from, y, sidewalk.to - sidewalk.from, 2);
-      }
-      for (let x = sidewalk.from + TILE; x < sidewalk.to; x += TILE) g.fillRect(x, FIELD_TOP, 2, FIELD_BOTTOM - FIELD_TOP);
-      // Manhole covers and cracks, placed deterministically along the walk.
-      for (let k = Math.floor(bottom / 520); k * 520 < top + 40; k++) {
-        const d = k * 520 + 130;
-        const x = sidewalk.from + 24 + ((k * 7919) % (sidewalk.to - sidewalk.from - 48));
-        const y = this.sy(d);
-        g.fillStyle(0x6b6e76).fillCircle(x, y, 11);
-        g.lineStyle(2, 0x4a4c52).strokeCircle(x, y, 11).lineBetween(x - 7, y, x + 7, y).lineBetween(x, y - 7, x, y + 7);
-        g.lineStyle(1, 0x000000, 0.25).lineBetween(x + 30, y + 40, x + 44, y + 52).lineBetween(x + 44, y + 52, x + 40, y + 66);
-      }
+    lv.lanes.forEach((lane, i) => g.fillStyle(hex(lane.color)).fillRect(laneL(i), FIELD_TOP, lw, H));
+
+    // Pavement tiles on the two sidewalk lanes.
+    g.fillStyle(0x000000, 0.08);
+    each(TILE, 0, (_d, y) => g.fillRect(laneL(0), y, lw * 2, 2));
+    for (let x = laneL(0) + TILE; x < laneL(2); x += TILE) g.fillRect(x, FIELD_TOP, 2, H);
+    // Kerb between sidewalk and parking.
+    g.fillStyle(0xd9d6ce).fillRect(laneL(2) - 2, FIELD_TOP, 4, H);
+    // Parking bays.
+    g.fillStyle(0xd9d6ce, 0.5);
+    each(110, 0, (_d, y) => g.fillRect(laneL(2) + 6, y, lw - 12, 2));
+    g.fillRect(laneL(2) + lw - 3, FIELD_TOP, 2, H);
+    // Bike lane stencil.
+    each(420, 200, (_d, y) => {
+      g.lineStyle(2, 0xe9b9ac, 0.7).strokeCircle(laneL(3) + lw / 2 - 9, y, 6).strokeCircle(laneL(3) + lw / 2 + 9, y, 6);
+      g.lineBetween(laneL(3) + lw / 2 - 9, y, laneL(3) + lw / 2, y - 8).lineBetween(laneL(3) + lw / 2, y - 8, laneL(3) + lw / 2 + 9, y);
+    });
+    // Tram rails and sleepers.
+    const tx = laneL(4) + lw / 2;
+    g.fillStyle(0x2a2c31);
+    each(24, 0, (_d, y) => g.fillRect(tx - 22, y, 44, 4));
+    g.fillStyle(0x8a8d93).fillRect(tx - 16, FIELD_TOP, 3, H).fillRect(tx + 13, FIELD_TOP, 3, H);
+
+    // Manhole covers.
+    each(520, 130, (d, y) => {
+      const x = laneL(1) + 14 + (Math.abs(Math.round(d / 520) * 7919) % (lw - 28));
+      g.fillStyle(0x6b6e76).fillCircle(x, y, 10);
+      g.lineStyle(2, 0x4a4c52).strokeCircle(x, y, 10).lineBetween(x - 6, y, x + 6, y).lineBetween(x, y - 6, x, y + 6);
+    });
+
+    // Zebra crossings placed by chunks.
+    for (const cd of w.crosswalks) {
+      const y = this.sy(cd);
+      if (y < FIELD_TOP - 40 || y > FIELD_BOTTOM + 40) continue;
+      g.fillStyle(0xe8e5dd, 0.92);
+      for (let x = STREET_X0 + 4; x < W; x += 18) g.fillRect(x, y - 26, 10, 52);
     }
 
-    if (road) {
-      g.fillStyle(0x6b6e76);
-      g.fillRect(road.from + 32, FIELD_TOP, 3, FIELD_BOTTOM - FIELD_TOP);
-      g.fillRect(road.from + 58, FIELD_TOP, 3, FIELD_BOTTOM - FIELD_TOP);
-      g.fillStyle(0x2a2c31);
-      for (let d = Math.floor(bottom / 24) * 24; d < top + 24; d += 24) g.fillRect(road.from + 28, this.sy(d), 37, 3);
+    // Tram stop at the end of the race.
+    const stop = w.raceStopD;
+    if (stop !== null) {
+      const y = this.sy(stop);
+      if (y > FIELD_TOP - 60 && y < FIELD_BOTTOM + 30) {
+        g.fillStyle(C.yellow).fillRect(STREET_X0, y - 6, W - STREET_X0, 6);
+        g.fillStyle(C.ink).fillRect(STREET_X0, y, W - STREET_X0, 2);
+        this.label('stop', `${t('ui.stop')} · ${t('ui.raceLabel')}`, laneL(2), y - 14, CSS.yellow);
+      } else this.hideLabel('stop');
     }
 
-    if (parking) {
-      g.fillStyle(0xd9d6ce, 0.5);
-      for (let d = Math.floor(bottom / 110) * 110; d < top + 110; d += 110) g.fillRect(parking.from + 4, this.sy(d), parking.to - parking.from - 8, 2);
-    }
-
-    if (wall) {
-      for (let d = Math.floor((bottom - 300) / 300) * 300; d < top + 300; d += 300) {
-        const y = this.sy(d);
-        const awning = Math.abs(Math.round(d / 300)) % 3;
-        const colors = [0x2e7d5b, 0xb03a2e, 0x2f4a7a];
-        for (let i = 0; i < wall.to; i += 16) {
-          g.fillStyle(colors[awning]).fillRect(i, y - 62, 8, 10);
-          g.fillStyle(C.cream).fillRect(i + 8, y - 62, 8, 10);
-        }
-        g.fillStyle(0x3a2a1e).fillRect(wall.to - 26, y - 52, 26, 48);
-        g.fillStyle(0x8fb3c9, 0.6).fillRect(6, y - 46, 18, 24);
-        g.lineStyle(2, 0x3a2a1e).strokeRect(6, y - 46, 18, 24);
-      }
-    }
-
-    const crossFrom = parking?.from ?? 200;
-    for (let d = Math.floor((bottom - CROSSWALK_EVERY) / CROSSWALK_EVERY) * CROSSWALK_EVERY + CROSSWALK_EVERY / 2; d < top + 60; d += CROSSWALK_EVERY) {
-      const y = this.sy(d);
-      g.fillStyle(0xe8e5dd, 0.9);
-      for (let x = crossFrom; x < W; x += 20) g.fillRect(x, y - 28, 10, 56);
-    }
-
+    // The office.
     const oy = this.sy(lv.length);
     if (oy > FIELD_TOP - 80 && oy < FIELD_BOTTOM + 40) {
-      g.fillStyle(C.yellow).fillRect(0, oy - 60, W, 60);
+      g.fillStyle(C.yellow).fillRect(0, oy - 70, W, 70);
       g.fillStyle(C.ink).fillRect(0, oy, W, 4);
-      for (let x = 20; x < W; x += 60) g.fillStyle(0x8fb3c9).fillRect(x, oy - 50, 30, 20);
-      this.officeLabel.setVisible(true).setY(oy - 16);
-    } else {
-      this.officeLabel.setVisible(false);
-    }
+      for (let x = 20; x < W; x += 60) g.fillStyle(0x8fb3c9).fillRect(x, oy - 60, 30, 22);
+      this.label('office', t('ui.office'), W / 2, oy - 22, CSS.bg, 14);
+    } else this.hideLabel('office');
   }
+
+  private label(key: string, s: string, x: number, y: number, color = CSS.cream, size = 7): void {
+    const id = -Math.abs([...key].reduce((a, c) => a * 31 + c.charCodeAt(0), 7));
+    let l = this.labels.get(id);
+    if (!l) {
+      l = txt(this, x, y, s, { pixel: true, size, color, origin: [0.5, 1] }).setDepth(3).setStroke('#000000', 3);
+      this.labels.set(id, l);
+    }
+    l.setText(s).setPosition(Phaser.Math.Clamp(x, l.width / 2 + 4, W - l.width / 2 - 4), y).setVisible(true);
+  }
+
+  private hideLabel(key: string): void {
+    const id = -Math.abs([...key].reduce((a, c) => a * 31 + c.charCodeAt(0), 7));
+    this.labels.get(id)?.setVisible(false);
+  }
+
+  // ---------------------------------------------------------------- entities
 
   private drawEntities(): void {
     const g = this.gEnt;
     const w = this.world;
-    g.clear();
+    const lw = w.laneW;
+    const now = this.time.now;
+    const blink = Math.floor(now / 120) % 2 === 0;
     const seen = new Set<number>();
-    const blink = Math.floor(this.time.now / 120) % 2 === 0;
 
     for (const e of w.entities) {
       const y = this.sy(e.d);
-      if (y < FIELD_TOP - 80 || y > FIELD_BOTTOM + 60) continue;
-      seen.add(e.id);
-      const { w: ew, h: eh } = e.def.size;
-      let labelY = y - eh / 2 - 8;
-      let showLabel = e.def.behaviour !== 'mine';
-      let frame: string | null = null;
+      if (y < FIELD_TOP - 160 || y > FIELD_BOTTOM + 80) continue;
+      const def = e.def;
+      const prm = def.params ?? {};
+      let labelText: string | null = def.showLabel && e.state !== 'deflected' ? t(def.label) : null;
+      let labelY = y - def.size.h / 2 - 6;
+      let frame: string | null = def.anim ? def.anim[Math.floor(now / 110 + e.id) % def.anim.length] : 'idle';
 
-      switch (e.def.behaviour) {
+      switch (def.behaviour) {
+        case 'coin':
+          if (e.state === 'done') frame = null;
+          break;
         case 'mine':
-          frame = e.hit ? 'squashed' : 'idle';
-          if (!e.hit) g.lineStyle(1, 0x6b5b3a, 0.8).lineBetween(e.x - 4, y - eh / 2 - 3, e.x - 2, y - eh / 2 - 9).lineBetween(e.x + 3, y - eh / 2 - 3, e.x + 5, y - eh / 2 - 9);
+          if (def.id === 'leash') {
+            frame = null;
+            if (!e.hit) this.drawLeash(e, y);
+          } else if (e.hit) {
+            frame = hasSprite(def.sprite) && def.sprite === 'poo' ? 'squashed' : null;
+          } else {
+            g.lineStyle(1, 0x6b5b3a, 0.8).lineBetween(e.x - 4, y - 11, e.x - 2, y - 17).lineBetween(e.x + 3, y - 11, e.x + 5, y - 17);
+          }
+          break;
+        case 'block':
+          if (prm.hazardLights && e.state !== 'deflected' && blink) {
+            g.fillStyle(0xff9f1c);
+            g.fillRect(e.x - 16, y - 26, 6, 5).fillRect(e.x + 10, y - 26, 6, 5).fillRect(e.x - 16, y + 21, 6, 5).fillRect(e.x + 10, y + 21, 6, 5);
+          }
           break;
         case 'charger':
           if (e.state === 'telegraph') {
-            g.fillStyle(C.red, blink ? 0.32 : 0.16).fillRect(e.x - ew / 2 - 8, FIELD_TOP, ew + 16, PLAYER_SY + 20 - FIELD_TOP);
-            g.lineStyle(2, C.red, 0.9).strokeRect(e.x - ew / 2 - 8, FIELD_TOP, ew + 16, PLAYER_SY + 20 - FIELD_TOP);
-            labelY = FIELD_TOP + 14;
-          } else {
-            frame = Math.floor(this.time.now / 90) % 2 ? 'ride1' : 'ride2';
-            if (e.frozen > 0) g.lineStyle(3, 0x8ec5ff).strokeRect(e.x - ew / 2 - 4, y - eh / 2 - 4, ew + 8, eh + 8);
+            const tram = !!prm.unblastable;
+            const x0 = STREET_X0 + e.lane * lw;
+            g.fillStyle(tram ? C.yellow : C.red, blink ? 0.34 : 0.14).fillRect(x0 + 2, FIELD_TOP, lw * e.span - 4, PLAYER_SY + 30 - FIELD_TOP);
+            g.lineStyle(2, tram ? C.yellow : C.red, 0.9).strokeRect(x0 + 2, FIELD_TOP, lw * e.span - 4, PLAYER_SY + 30 - FIELD_TOP);
+            labelText = `${t(def.label)} ${t('ui.incoming')}`;
+            labelY = FIELD_TOP + 16;
+            frame = null;
           }
           break;
         case 'splash': {
-          const zw = e.def.params?.zoneW ?? 90;
-          const zh = e.def.params?.zoneH ?? 60;
-          frame = 'idle';
+          const zl = prm.zoneLanes ?? 1;
+          const zh = prm.zoneH ?? 80;
+          const x0 = STREET_X0 + e.lane * lw;
           if (e.state === 'telegraph') {
-            g.fillStyle(0x6e96aa, blink ? 0.35 : 0.15).fillRect(e.x, y - zh / 2, zw, zh);
-            g.lineStyle(2, 0xcfe6f0, 0.9).strokeRect(e.x, y - zh / 2, zw, zh);
-            g.fillStyle(C.yellow).fillRect(e.x + zw / 2 - 10, y - 10, 20, 20);
-            g.fillStyle(C.ink).fillRect(e.x + zw / 2 - 2, y - 7, 4, 9).fillRect(e.x + zw / 2 - 2, y + 4, 4, 3);
-            if (e.frozen > 0) g.lineStyle(3, 0x8ec5ff).strokeRect(e.x - 2, y - zh / 2 - 2, zw + 4, zh + 4);
+            g.fillStyle(0x6e96aa, blink ? 0.38 : 0.16).fillRect(x0 + 2, y - zh / 2, zl * lw - 4, zh);
+            g.lineStyle(2, 0xcfe6f0, 0.9).strokeRect(x0 + 2, y - zh / 2, zl * lw - 4, zh);
+            g.fillStyle(C.yellow).fillRect(x0 + (zl * lw) / 2 - 10, y - 10, 20, 20);
+            g.fillStyle(C.ink).fillRect(x0 + (zl * lw) / 2 - 2, y - 7, 4, 9).fillRect(x0 + (zl * lw) / 2 - 2, y + 4, 4, 3);
           } else if (e.state === 'active') {
-            g.fillStyle(0x6e96aa, 0.7).fillRoundedRect(e.x, y - zh / 2, zw, zh, 18);
-            g.fillStyle(0xcfe6f0, 0.8);
-            for (let i = 0; i < 6; i++) g.fillCircle(e.x + 12 + ((i * 37) % (zw - 20)), y - zh / 3 + ((i * 23) % (zh * 0.6)), 3);
+            g.fillStyle(0x6e96aa, 0.7).fillRoundedRect(x0 + 2, y - zh / 2, zl * lw - 4, zh, 16);
           }
-          labelY = y - zh / 2 - 8;
           break;
         }
-        case 'stand': {
-          const empty = e.state === 'done';
-          frame = empty ? 'empty' : 'full';
-          if (!empty && w.stealable?.id === e.id) g.lineStyle(3, C.yellow, blink ? 1 : 0.4).strokeRect(e.x - ew / 2 - 5, y - eh / 2 - 6, ew + 10, eh + 12);
-          showLabel = !empty;
+        case 'stand':
+          frame = e.state === 'done' ? 'empty' : 'full';
           break;
-        }
       }
 
-      this.drawEntitySprite(e, frame, y, g);
+      if (frame) this.drawSprite(e, frame, y, g);
 
-      let label = this.labels.get(e.id);
-      if (showLabel) {
-        const s = e.def.behaviour === 'charger' && e.state === 'telegraph' ? `${t(e.def.label)} ${t('ui.incoming')}` : t(e.def.label);
-        if (!label) {
-          label = txt(this, 0, 0, s, { pixel: true, size: 6, color: CSS.cream, origin: [0.5, 1] }).setDepth(3).setStroke('#000000', 3);
-          this.labels.set(e.id, label);
+      if (labelText) {
+        seen.add(e.id);
+        let l = this.labels.get(e.id);
+        if (!l) {
+          l = txt(this, 0, 0, labelText, { pixel: true, size: 6, origin: [0.5, 1] }).setDepth(3).setStroke('#000000', 3);
+          this.labels.set(e.id, l);
         }
-        label.setText(s).setPosition(Phaser.Math.Clamp(e.x, label.width / 2 + 4, W - label.width / 2 - 4), labelY).setVisible(true);
-      } else if (label) {
-        label.setVisible(false);
+        l.setText(labelText).setPosition(Phaser.Math.Clamp(e.x, l.width / 2 + 4, W - l.width / 2 - 4), labelY).setVisible(true);
       }
     }
-
-    for (const [id, label] of this.labels) if (!seen.has(id)) { label.destroy(); this.labels.delete(id); }
-    for (const [id, img] of this.images) if (!seen.has(id)) { img.destroy(); this.images.delete(id); }
+    for (const [id, l] of this.labels) if (id > 0 && !seen.has(id)) { l.destroy(); this.labels.delete(id); }
   }
 
-  private drawEntitySprite(e: Entity, frame: string | null, y: number, g: Phaser.GameObjects.Graphics): void {
-    let img = this.images.get(e.id);
-    if (!frame) {
-      img?.setVisible(false);
+  private drawSprite(e: Entity, frame: string, y: number, g: Phaser.GameObjects.Graphics): void {
+    const def = e.def;
+    if (!hasSprite(def.sprite)) {
+      g.fillStyle(hex(def.color)).fillRect(e.x - def.size.w / 2, y - def.size.h / 2, def.size.w, def.size.h);
       return;
     }
-    if (!hasSprite(e.def.sprite)) {
-      const { w: ew, h: eh } = e.def.size;
-      g.fillStyle(hex(e.def.color)).fillRect(e.x - ew / 2, y - eh / 2, ew, eh);
-      return;
-    }
-    const key = texKey(e.def.sprite, frame);
-    if (!img) {
-      img = this.add.image(e.x, y, key).setScale(spriteScale(e.def.sprite));
-      this.images.set(e.id, img);
-    }
-    img.setTexture(key).setPosition(Math.round(e.x), Math.round(y)).setVisible(true).setDepth(1.5 + y / 10000);
-    img.setAngle(e.state === 'deflected' ? (e.vx > 0 ? 35 : -35) : 0);
+    const variant = def.variants ? def.variants[e.id % def.variants.length] : 'base';
+    const im = this.img(`e${e.id}`, texKey(def.sprite, frame, variant), spriteScale(def.sprite));
+    im.setPosition(Math.round(e.x), Math.round(y)).setDepth(1.5 + y / 10000);
+    let angle = def.params?.rotate ?? 0;
+    if (e.state === 'deflected' && def.behaviour === 'charger') angle += e.vx > 0 ? 35 : -35;
+    im.setAngle(angle);
+    if (def.sprite === 'dog') im.setFlipX(true).setAngle(90);
   }
+
+  /** The Sciura's leash stretched across lanes, a dog at each end. */
+  private drawLeash(e: Entity, y: number): void {
+    const g = this.gEnt;
+    const lw = this.world.laneW;
+    const x0 = STREET_X0 + e.lane * lw + 10;
+    const x1 = STREET_X0 + (e.lane + e.span) * lw - 10;
+    g.lineStyle(4, 0x000000, 0.35).lineBetween(x0, y + 3, x1, y + 3);
+    g.lineStyle(3, C.red).lineBetween(x0, y, x1, y);
+    this.img(`l${e.id}a`, texKey('dog', 'walk1', 'white'), spriteScale('dog')).setPosition(x0, y - 4).setDepth(1.6).setFlipX(true);
+    this.img(`l${e.id}b`, texKey('dog', 'walk2', 'black'), spriteScale('dog')).setPosition(x1, y - 4).setDepth(1.6);
+  }
+
+  // ---------------------------------------------------------------- player
 
   private drawPlayer(): void {
     const w = this.world;
     const p = w.player;
-    const g = this.gTop;
-    const lift = p.hop > 0 ? Math.sin(Math.PI * (1 - p.hop / HOP_TIME)) * 16 : 0;
+    const lift = p.jump > 0 ? Math.sin(Math.PI * (1 - p.jump / JUMP_TIME)) * 22 : 0;
     const y = this.sy(p.d);
-    const frame = p.hop > 0 ? 'hop' : w.foot === 'left' ? 'walkA' : 'walkB';
+    if (w.riding > 0 || (w.ended === 'arrived' && w.stats.race)) {
+      this.playerImg.setVisible(false);
+      this.drawRide();
+      return;
+    }
+    const frame = p.jump > 0 ? 'hop' : w.foot === 'left' ? 'walkA' : 'walkB';
     const variant = w.shoes > 66 ? 'base' : w.shoes > 33 ? 'dirty' : 'filthy';
-
     this.gEnt.fillStyle(0x000000, 0.25).fillEllipse(p.x, y + PLAYER_H / 2, PLAYER_W + 8 - lift / 3, 8);
     this.playerImg
       .setTexture(texKey('player', frame, variant))
       .setPosition(Math.round(p.x), Math.round(y - lift))
+      .setScale(spriteScale('player') * (1 + lift / 200))
       .setDepth(1.5 + y / 10000 + 0.001)
-      .setVisible(!(p.stun > 0 && Math.floor(this.time.now / 120) % 2 === 0));
-
-    if (p.shield > 0) {
-      const uy = y - lift - PLAYER_H / 2 - 2;
-      g.fillStyle(0x4da3ff, 0.9).slice(p.x, uy, 22, Math.PI, 0, false).fillPath();
-      g.lineStyle(2, C.ink).beginPath().arc(p.x, uy, 22, Math.PI, 0, false).strokePath();
-      g.lineBetween(p.x, uy, p.x, uy + 16);
+      .setVisible(!(p.stun > 0 && Math.floor(this.time.now / 100) % 2 === 0));
+    if (p.umbrellas > 0) {
+      const g = this.gTop;
+      g.fillStyle(0x4da3ff).slice(p.x + 12, y - lift - 12, 7, Math.PI, 0, false).fillPath();
+      g.lineStyle(1, C.ink).lineBetween(p.x + 12, y - lift - 12, p.x + 12, y - lift - 2);
     }
   }
 
-  // ---------------------------------------------------------------- boss
-
-  private buildBossUi(): void {
-    this.bossUi = {
-      name: txt(this, 14, FIELD_TOP + 8, '', { pixel: true, size: 7, color: CSS.cream }).setDepth(8).setStroke('#000000', 3),
-      hint: txt(this, W / 2, FIELD_TOP + 39, t('boss.hint'), { size: 15, color: CSS.cream, align: 'center', wrap: 360, origin: [0.5, 0] })
-        .setDepth(8).setStroke('#000000', 4),
-      bubble: txt(this, 0, 0, '...', { pixel: true, size: 10, color: CSS.bg, origin: [0.5, 0.5] }).setDepth(8),
-    };
-    Object.values(this.bossUi).forEach((o) => o.setVisible(false));
+  /** Won the race: you're on the tram, which leaves for the office. */
+  private drawRide(): void {
+    const w = this.world;
+    const tx = w.laneX(w.laneCount - 1);
+    const im = this.img('ride', texKey('tram', 'idle'), spriteScale('tram'));
+    im.setPosition(tx, PLAYER_SY - 40).setDepth(2).setAngle(180);
   }
 
-  private drawBoss(): void {
-    const b = this.world.boss;
-    const g = this.gEnt;
-    const ui = this.bossUi;
-    if (!b) {
-      if (this.bossImgs) {
-        this.bossImgs.boss.destroy();
-        this.bossImgs.minions.forEach((m) => m.destroy());
-        this.bossImgs = null;
-      }
-      Object.values(ui).forEach((o) => o.setVisible(false));
+  // ---------------------------------------------------------------- the race
+
+  private drawRace(): void {
+    const r = this.world.race;
+    const ui = this.ui;
+    if (!r || this.world.riding > 0) {
+      ui.raceName.setVisible(false);
+      ui.raceHint.setVisible(false);
+      ui.raceYou.setVisible(false);
+      ui.raceHer.setVisible(false);
       return;
     }
-    const spr = b.def.sprites;
-    if (!this.bossImgs) {
-      this.bossImgs = {
-        boss: this.add.image(0, 0, texKey(spr.boss, 'idle')).setScale(spriteScale(spr.boss)),
-        minions: b.minions.map(() => this.add.image(0, 0, texKey(spr.minion ?? spr.boss, 'sit')).setScale(spriteScale(spr.minion ?? spr.boss))),
-      };
-    }
+    const g = this.gEnt;
+    const spr = r.def.sprites;
+    const y = this.sy(r.d);
+    const running = r.state === 'race' && r.stumble <= 0;
+    const frame = running ? (Math.floor(this.time.now / 120) % 2 ? 'run1' : 'run2') : 'idle';
+    const angry = r.stumble > 0 || r.progressOf(this.world.player.d) > 0.5;
 
-    // Leashes: the part she holds up is safe (faint), the rest trips you.
-    const h = b.hand;
-    const hy = this.sy(h.d);
-    b.minions.forEach((m) => {
-      const my = this.sy(m.d);
-      if (b.leashesSlack) {
-        g.lineStyle(2, 0x9e998e, 0.7);
-        const cx = (h.x + m.x) / 2, cy = (hy + my) / 2 + 26;
-        const curve = new Phaser.Curves.QuadraticBezier(new Phaser.Math.Vector2(h.x, hy), new Phaser.Math.Vector2(cx, cy), new Phaser.Math.Vector2(m.x, my));
-        curve.draw(g, 16);
-      } else {
-        const hx2 = h.x + (m.x - h.x) * LEASH_HELD, hy2 = hy + (my - hy) * LEASH_HELD;
-        g.lineStyle(2, 0x7a3b5c, 0.35).lineBetween(h.x, hy, hx2, hy2);
-        g.lineStyle(3, 0xe8473b, 0.95).lineBetween(hx2, hy2, m.x, my);
-      }
+    // Dogs trot around her on their leashes.
+    const hand = { x: r.x + 12, y: y - 4 };
+    const variants = spr.minionVariants ?? ['base', 'base', 'base'];
+    variants.forEach((v, i) => {
+      const ang = this.time.now / 300 + i * 2.1;
+      const dx = Math.sin(ang) * 26 + (i - 1) * 18;
+      const dy = -30 - i * 12 + Math.cos(ang) * 8;
+      const dogX = r.x + dx, dogY = y + dy;
+      g.lineStyle(2, C.red, 0.9).lineBetween(hand.x, hand.y, dogX, dogY);
+      this.img(`dog${i}`, texKey(spr.minion ?? 'dog', Math.floor(this.time.now / 110 + i) % 2 ? 'walk1' : 'walk2', v), spriteScale(spr.minion ?? 'dog'))
+        .setPosition(Math.round(dogX), Math.round(dogY)).setDepth(1.5 + dogY / 10000).setFlipX(Math.cos(ang) < 0);
     });
+    g.fillStyle(0x000000, 0.25).fillEllipse(r.x, y + 22, 30, 8);
+    this.img('sciura', texKey(spr.boss, frame, angry ? 'angry' : 'base'), spriteScale(spr.boss))
+      .setPosition(Math.round(r.x), Math.round(y)).setDepth(1.5 + y / 10000).setAngle(r.stumble > 0 ? Math.sin(this.time.now / 60) * 12 : 0);
 
-    // Sprites
-    const by = this.sy(b.d);
-    const angry = b.patience < b.def.patience * 0.67 || b.state === 'outro';
-    this.bossImgs.boss
-      .setTexture(texKey(spr.boss, b.state === 'chat' ? 'chat' : 'idle', angry ? 'angry' : 'base'))
-      .setPosition(Math.round(b.x), Math.round(by)).setDepth(1.5 + by / 10000);
-    b.minions.forEach((m, i) => {
-      const my = this.sy(m.d);
-      const frame = m.sitting ? 'sit' : Math.floor(this.time.now / 110) % 2 ? 'walk1' : 'walk2';
-      this.bossImgs!.minions[i]
-        .setTexture(texKey(spr.minion ?? spr.boss, frame, m.variant))
-        .setPosition(Math.round(m.x), Math.round(my)).setFlipX(m.facing < 0).setDepth(1.5 + my / 10000);
-    });
-
-    // Chat: speech bubble + the range you need to be in to complain.
-    if (b.state === 'chat') {
-      const range = b.def.params.complainRange ?? 230;
-      g.lineStyle(2, C.yellow, 0.5).strokeCircle(b.x, by, range);
-      g.fillStyle(C.cream).fillRoundedRect(b.x + 14, by - 54, 40, 22, 6);
-      g.lineStyle(2, C.ink).strokeRoundedRect(b.x + 14, by - 54, 40, 22, 6);
-      ui.bubble.setPosition(b.x + 34, by - 44).setVisible(true);
-    } else {
-      ui.bubble.setVisible(false);
-    }
-
-    // Patience bar
+    // Race bar: you vs her vs the tram stop.
     const top = this.gTop;
-    ui.name.setText(`${t(b.def.name)} · ${t('boss.patience')}`).setVisible(true);
-    top.fillStyle(C.bg, 0.85).fillRect(10, FIELD_TOP + 20, W - 20, 16);
-    top.lineStyle(2, C.ink).strokeRect(10, FIELD_TOP + 20, W - 20, 16);
-    top.fillStyle(C.orange).fillRect(12, FIELD_TOP + 22, (W - 24) * (b.patience / b.def.patience), 12);
-    for (const ph of b.def.phases) if (ph.until > 0) top.fillStyle(C.ink).fillRect(12 + (W - 24) * (ph.until / b.def.patience), FIELD_TOP + 20, 2, 16);
-    ui.hint.setVisible(b.patience === b.def.patience && b.state !== 'outro');
+    const bx0 = 14, bx1 = W - 50, by = FIELD_TOP + 26;
+    top.fillStyle(C.bg, 0.85).fillRect(bx0 - 4, by - 18, bx1 - bx0 + 44, 34);
+    top.fillStyle(C.panel).fillRect(bx0, by, bx1 - bx0, 8);
+    top.fillStyle(C.yellow).fillRect(bx1, by - 6, 4, 20);
+    const yx = bx0 + (bx1 - bx0) * r.progressOf(this.world.player.d);
+    const hx = bx0 + (bx1 - bx0) * r.progressOf(r.d);
+    top.fillStyle(C.orange).fillRect(hx - 3, by - 4, 6, 16);
+    top.fillStyle(C.cream).fillRect(yx - 3, by - 4, 6, 16);
+    ui.raceName.setText(`${t(r.def.name)} → ${t('ui.raceLabel')}`).setVisible(true);
+    ui.raceYou.setPosition(yx, by + 12).setVisible(true);
+    ui.raceHer.setPosition(hx, by - 6).setVisible(true);
+    ui.raceHint.setVisible(r.progressOf(this.world.player.d) < 0.18);
   }
 
   // ---------------------------------------------------------------- HUD
@@ -573,7 +590,7 @@ export class GameScene extends Phaser.Scene {
     this.hud.day = txt(this, 18, 14, `${t(lv.day)} · ${t(lv.zone)}`, { pixel: true, size: 8, color: CSS.bg });
     this.hud.clock = txt(this, 150, 6, '08:30', { size: 32, color: CSS.yellow });
     this.hud.deadline = txt(this, 214, 14, `/ ${formatClock(lv.deadlineClock)}`, { size: 18, color: CSS.muted });
-    this.hud.score = txt(this, 326, 16, '0', { size: 22, origin: [1, 0] });
+    this.hud.coins = txt(this, 326, 16, '0 €', { size: 22, color: CSS.yellow, origin: [1, 0] });
     const labels: [string, string, number][] = [
       ['time', CSS.blueLight, 12], ['shoes', CSS.brownLight, 136], ['nerves', CSS.redLight, 260],
     ];
@@ -592,14 +609,12 @@ export class GameScene extends Phaser.Scene {
     g.clear();
     g.fillStyle(C.bg).fillRect(0, 0, W, HUD_H);
     g.fillStyle(C.ink).fillRect(0, HUD_H - 3, W, 3);
-
     const day = this.hud.day;
     g.fillStyle(C.orange).fillRect(10, 8, day.width + 16, 24);
     g.lineStyle(2, C.ink).strokeRect(10, 8, day.width + 16, 24);
-
     this.hud.clock.setText(formatClock(w.clock)).setColor(w.timeLeft < 0.2 ? CSS.red : CSS.yellow);
     this.hud.deadline.setX(this.hud.clock.x + this.hud.clock.width + 6);
-    this.hud.score.setText(`${w.score}`);
+    this.hud.coins.setText(`${w.coins} €`);
 
     g.fillStyle(C.panel).fillRect(336, 8, 44, 44);
     g.lineStyle(3, C.ink).strokeRect(336, 8, 44, 44);
@@ -624,90 +639,47 @@ export class GameScene extends Phaser.Scene {
     g.fillStyle(C.cream).fillRect(px0 + (px1 - px0) * w.progress - 3, 93, 6, 16);
   }
 
-  // ---------------------------------------------------------------- controls
+  // ---------------------------------------------------------------- controls panel
 
-  private buildControls(): void {
-    const keys: Record<Action, string> = { stare: 'ui.btn.stare', complain: 'ui.btn.complain', umbrella: 'ui.btn.umbrella', hop: 'ui.btn.hop' };
-    const pos: Record<Action, [number, number]> = { stare: [252, 712], complain: [340, 712], umbrella: [252, 792], hop: [340, 792] };
-    for (const a of Object.keys(keys) as Action[]) {
-      this.btnLabels[a] = txt(this, pos[a][0], pos[a][1] + 38, t(keys[a]), { pixel: true, size: 6, origin: [0.5, 0] }).setDepth(11);
-    }
-    this.umbrellaBadge = txt(this, 276, 682, '0', { pixel: true, size: 8, color: CSS.bg, origin: [0.5, 0.5] }).setDepth(12);
-    this.joyHint = txt(this, 100, 800, t('ui.drag'), { pixel: true, size: 7, color: CSS.muted, origin: [0.5, 0.5] }).setDepth(11);
+  private buildUi(): void {
+    this.ui.swipe = txt(this, 20, 772, t('ui.swipe'), { pixel: true, size: 8, color: CSS.muted }).setDepth(11);
+    this.ui.umbrellas = txt(this, 44, 806, '× 0', { pixel: true, size: 8, color: CSS.blueLight }).setDepth(11);
+    this.ui.rageLabel = txt(this, 284, 778, t('ui.btn.rage'), { pixel: true, size: 7, color: CSS.cream, origin: [1, 0] }).setDepth(11);
+    this.ui.ragePct = txt(this, 284, 794, '0%', { size: 18, color: CSS.muted, origin: [1, 0] }).setDepth(11);
+    this.ui.raceName = txt(this, 14, FIELD_TOP + 4, '', { pixel: true, size: 6 }).setDepth(8).setStroke('#000000', 3);
+    this.ui.raceYou = txt(this, 0, 0, t('ui.you'), { pixel: true, size: 6, color: CSS.cream, origin: [0.5, 0] }).setDepth(8).setStroke('#000000', 3);
+    this.ui.raceHer = txt(this, 0, 0, 'S', { pixel: true, size: 6, color: CSS.orange, origin: [0.5, 1] }).setDepth(8).setStroke('#000000', 3);
+    this.ui.raceHint = txt(this, W / 2, FIELD_TOP + 52, t('boss.hint'), { size: 16, align: 'center', wrap: 360, origin: [0.5, 0] })
+      .setDepth(8).setStroke('#000000', 4);
+    for (const k of ['raceName', 'raceYou', 'raceHer', 'raceHint']) this.ui[k].setVisible(false);
   }
 
   private drawControls(): void {
     const g = this.gCtrl;
     const w = this.world;
-    const c = this.controls;
+    const b = this.controls.rageButton;
     g.clear();
     g.fillStyle(C.bg).fillRect(0, FIELD_BOTTOM, W, 844 - FIELD_BOTTOM);
     g.fillStyle(C.ink).fillRect(0, FIELD_BOTTOM, W, 3);
 
-    g.lineStyle(2, 0x5a5d65).strokeRoundedRect(14, FIELD_BOTTOM + 14, 180, 150, 16);
-    if (c.joy) {
-      g.fillStyle(0xffffff, 0.08).fillCircle(c.joy.ox, c.joy.oy, 48);
-      g.lineStyle(2, C.yellow, 0.5).strokeCircle(c.joy.ox, c.joy.oy, 48);
-      const kx = c.joy.ox + c.mx * 48, ky = c.joy.oy - c.my * 48;
-      g.fillStyle(C.panel).fillCircle(kx, ky, 24);
-      g.lineStyle(3, C.ink).strokeCircle(kx, ky, 24);
-      this.joyHint.setVisible(false);
-    } else {
-      g.fillStyle(C.panel).fillCircle(104, 750, 26);
-      g.lineStyle(3, C.ink).strokeCircle(104, 750, 26);
-      this.joyHint.setVisible(true);
-    }
+    // Umbrella stock.
+    g.fillStyle(0x4da3ff).slice(30, 813, 10, Math.PI, 0, false).fillPath();
+    g.lineStyle(2, C.cream).lineBetween(30, 813, 30, 824);
+    this.ui.umbrellas.setText(`× ${w.player.umbrellas}`);
 
-    const stealing = !!w.stealable;
-    const b: SciuraBoss | null = w.boss;
-    const cd: Record<Action, number> = {
-      stare: w.cooldowns.stare / STARE_COOLDOWN,
-      complain: w.cooldowns.complain / COMPLAIN_COOLDOWN,
-      hop: w.player.hopCd / HOP_COOLDOWN,
-      umbrella: stealing || w.player.umbrellas > 0 ? 0 : 1,
-    };
-    const fills: Record<Action, number> = { stare: C.panel, complain: C.red, hop: C.orange, umbrella: stealing ? C.yellow : 0x2f4a7a };
-    // During the boss, pulse the button the player should press next.
-    const pulse = Math.floor(this.time.now / 250) % 2 === 0;
-    const suggest: Action | null = b ? (b.state === 'fight' && cd.stare === 0 ? 'stare' : b.state === 'chat' ? 'complain' : null) : null;
-    for (const btn of c.buttons) {
-      const pressed = this.time.now - c.flash[btn.id] < 120;
-      const r = pressed ? btn.r - 3 : btn.r;
-      g.fillStyle(C.ink).fillCircle(btn.x + 3, btn.y + 3, btn.r);
-      g.fillStyle(fills[btn.id], cd[btn.id] > 0 ? 0.45 : 1).fillCircle(btn.x, btn.y, r);
-      g.lineStyle(3, suggest === btn.id && pulse ? C.yellow : C.ink).strokeCircle(btn.x, btn.y, r);
-      if (cd[btn.id] > 0 && cd[btn.id] < 1) {
-        g.lineStyle(5, C.yellow).beginPath().arc(btn.x, btn.y, r - 4, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - cd[btn.id]), false).strokePath();
-      }
-      this.drawIcon(g, btn.id, btn.x, btn.y, stealing);
-    }
-    this.btnLabels.umbrella!.setText(stealing ? t('ui.btn.steal') : t('ui.btn.umbrella')).setColor(stealing ? CSS.yellow : CSS.cream);
-    g.fillStyle(C.cream).fillCircle(276, 682, 10);
-    g.lineStyle(2, C.ink).strokeCircle(276, 682, 10);
-    this.umbrellaBadge.setText(`${w.player.umbrellas}`);
-  }
-
-  private drawIcon(g: Phaser.GameObjects.Graphics, a: Action, x: number, y: number, stealing: boolean): void {
-    g.lineStyle(3, C.cream);
-    switch (a) {
-      case 'stare':
-        g.strokeEllipse(x, y, 30, 16);
-        g.fillStyle(C.cream).fillCircle(x, y, 4);
-        g.lineBetween(x - 12, y - 12, x - 5, y - 8).lineBetween(x + 12, y - 12, x + 5, y - 8);
-        break;
-      case 'complain':
-        g.fillStyle(C.cream).fillTriangle(x - 10, y, x + 6, y - 11, x + 6, y + 11).fillRect(x - 14, y - 4, 6, 8);
-        g.beginPath().arc(x + 8, y, 9, -0.8, 0.8, false).strokePath();
-        break;
-      case 'umbrella':
-        g.lineStyle(3, stealing ? C.bg : C.cream);
-        g.beginPath().arc(x, y + 2, 13, Math.PI, 0, false).closePath().strokePath();
-        g.lineBetween(x, y + 2, x, y + 13);
-        break;
-      case 'hop':
-        g.fillStyle(C.bg).fillTriangle(x, y - 13, x - 11, y + 2, x + 11, y + 2).fillRect(x - 4, y + 2, 8, 9);
-        break;
-    }
+    // Rage button: the ring fills; full = pulsing and ready.
+    const full = w.rage >= RAGE_MAX;
+    const pulse = full && Math.floor(this.time.now / 200) % 2 === 0;
+    const pressed = this.time.now - this.controls.flash.rage < 120;
+    const r = pressed ? b.r - 3 : b.r;
+    g.fillStyle(C.ink).fillCircle(b.x + 3, b.y + 3, b.r);
+    g.fillStyle(full ? C.red : 0x5a2a26).fillCircle(b.x, b.y, r);
+    g.lineStyle(6, C.panel).strokeCircle(b.x, b.y, r - 4);
+    if (w.rage > 0) g.lineStyle(6, full ? C.yellow : C.orange).beginPath().arc(b.x, b.y, r - 4, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (w.rage / RAGE_MAX), false).strokePath();
+    g.lineStyle(3, pulse ? C.yellow : C.ink).strokeCircle(b.x, b.y, r);
+    g.fillStyle(full ? C.cream : C.muted).fillTriangle(b.x - 12, b.y, b.x + 6, b.y - 12, b.x + 6, b.y + 12).fillRect(b.x - 16, b.y - 5, 6, 10);
+    g.lineStyle(3, full ? C.cream : C.muted).beginPath().arc(b.x + 8, b.y, 10, -0.8, 0.8, false).strokePath();
+    this.ui.ragePct.setText(`${Math.floor(w.rage)}%`).setColor(full ? CSS.red : CSS.muted);
   }
 
   // ---------------------------------------------------------------- narrator toast
@@ -738,8 +710,9 @@ export class GameScene extends Phaser.Scene {
     tt.sub.setText(s ?? '').setY(tt.line.y + tt.line.height + 2);
     const h = (s ? tt.sub.y + tt.sub.height : tt.line.y + tt.line.height) + 8;
     tt.bg.setSize(370, h);
+    // Sit at the top of the street, out of the way of what's coming at you... and below the race bar.
     tt.box.setY(FIELD_BOTTOM - h - 8).setVisible(true);
-    this.toastUntil = now + (this.toastQueue.length > 2 ? 2200 : 3600);
+    this.toastUntil = now + (this.toastQueue.length > 1 ? 2200 : 3400);
   }
 
   // ---------------------------------------------------------------- pause
@@ -758,7 +731,7 @@ export class GameScene extends Phaser.Scene {
       this.pauseLayer?.destroy();
       this.pauseLayer = undefined;
       this.acc = 0;
-      const id = this.world.boss ? this.world.boss.def.music : this.world.level.music;
+      const id = this.world.race ? this.world.race.def.music : this.world.level.music;
       audio.startMusic(music.get(id ?? ''));
     }
   }

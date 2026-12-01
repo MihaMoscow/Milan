@@ -4,7 +4,7 @@
 > *Get to the office. Alive. With clean shoes.*
 
 - **UI mockup:** https://claude.ai/artifact/6PTDrys12TEvjX3SuoBzUy (title, week map, gameplay HUD, game over, share card). It's private: share it from its Share menu if you want others to see it.
-- **Status:** M0 (design) ✅ · M1 (grey-box prototype) ✅ · M2 (vertical slice: Monday/NoLo) ✅ · next: M3 content
+- **Status:** M0 ✅ · M1 ✅ · M2 ✅ · **M2.5: lane-runner rework ✅** (after the first playtest: free movement felt slow) · next: M3 content
 
 ---
 
@@ -29,29 +29,46 @@ NoLo. Every morning you walk to the office. The city is the enemy.
 **Tone:** deadpan and bureaucratic, voiced by a sarcastic narrator (*Radio
 Lamentela*). Satire targets **behaviours and the system**, never ethnic groups.
 
-## 3. Controls
+## 3. Core loop and controls (lane runner, since M2.5)
 
-The street scrolls by itself at walking pace. The clock is always running.
+The first playtest showed that free movement on an open street felt slow and
+aimless. The game is now a **lane runner**: you run by yourself, and faster
+over time (170 → 290 px/s), and you only decide which lane to be in and when
+to jump.
+
+**Five lanes**, each with its own trouble:
+
+| Lane | Trouble |
+|---|---|
+| Shopfronts | mop buckets from doorways, umbrella stands to steal from |
+| Sidewalk | poo, cars parked on the sidewalk, aznaram |
+| Parking | full of parked cars, double-parked SUVs ("2 MINUTI!"), cars parked sideways across two lanes |
+| Bike lane | aznaram, more parked cars |
+| Tram tracks | empty and full of coins... until the bell rings and the tram comes |
 
 | Input (touch) | Keyboard | Action |
 |---|---|---|
-| Left thumb drag anywhere in the lower-left (floating joystick) | Arrows / WASD | Move. Left/right = sidestep; **up = hurry** (drains Nervi); **down = slow down / wait** |
-| Quick flick up with the left thumb | Space | **Hop** (saltello): clears ground hazards (poo, butts). Short cooldown. |
-| SGUARDO button | Q | **Milanese death stare**: auto-targets the nearest incoming threat and freezes it for 2 s. 6 s cooldown. |
-| LAMENTELA button | E | **Complaint shockwave** ("Ma va' a lavorare!"): deflects aznaram and cancels buckets within ~6 m. Costs 10 Nervi. |
-| OMBRELLO / RUBA! button | R | Contextual: **steal** an umbrella when next to a stand, otherwise **open** one (3 s shield vs water). |
-| Pause button | P / Esc | Pause |
+| Swipe left / right (anywhere) | ← → / A D | Change lane (snaps in 0.13 s) |
+| Swipe up | ↑ / W / Space | Jump: clears ground hazards (poo, scooters, leashes, dogs). Not cars. |
+| **LAMENTELA** button (the only button) | E / Enter | With a full **rage meter**: *"MA VA' A LAVORARE!"* clears the street ahead (cars drive off, aznaram flee, poo vanishes). The tram ignores you. |
+| Pause | P / Esc | Pause |
 
-Planned: left-handed mirrored layout, vibration on hit (Android).
+**Rage meter:** fills when the city hurts you (poo, crashes, splashes, near
+misses, shoves) and slowly by itself, because Milan annoys you constantly.
 
-**Left-foot rule:** the walk cycle alternates feet. Step in poo on a left-foot
-frame and it's *porta fortuna*: +200 points and +5 Nervi.
+**Umbrellas are automatic:** run through a stand to steal one (30% chance of
+getting caught); it opens by itself against the next mop bucket.
+
+**Coins:** one euro each. The end screen does the rent maths:
+*"Affitto: 1.400 €. Raccolti oggi: 23 €. Ne mancano 1.377 €."*
+
+**Left-foot rule:** step in poo on a left-foot frame and it's *porta fortuna*.
 
 ## 4. Meters and failure
 
 | Meter | Drains from | At zero |
 |---|---|---|
-| TEMPO | the clock, stuns, detours, waiting | **SEI IN RITARDO**: the boss writes "tutto ok?" |
+| TEMPO | the clock; every crash and stun costs time | **SEI IN RITARDO**: the boss writes "tutto ok?" |
 | SCARPE | poo, mop water | **SCARPE DISTRUTTE**: you can't walk into the meeting like that |
 | NERVI | getting hit, near misses, hurrying, complaining | **CROLLO NERVOSO**: you move to Bergamo |
 
@@ -59,33 +76,31 @@ Reach the office before the deadline to win. Leftover time becomes bonus points.
 
 ## 5. Umbrella theft & karma ☂️
 
-Bars have **umbrella stands** outside. Walk next to one and the umbrella button
-becomes **RUBA!** (STEAL!).
+Bars have umbrella stands on the shopfront lane. Run through one to steal an umbrella.
 
-- Success: +1 umbrella (a 3 s shield against water) and **+1 karma**.
-  Narrator: *"Ombrello rubato. Benvenuto, adesso sei milanese."*
-- Caught (chance set per stand, 30% by default): −15 Nervi, no umbrella.
-  *"Ehi! Quello è mio!" — un signore col loden.*
-- **Karma:** at the end of the day, each stolen umbrella adds a 35% chance (max 90%)
-  that *your* umbrella got stolen while you were at work. *"Il cerchio della vita."*
-- Later: karma carries across the week. Higher karma = more pickpockets and
-  more umbrella thieves targeting you; at zero karma the Sciura greets you.
+- Success: +1 umbrella (it automatically blocks the next mop bucket) and **+1 karma**.
+- Caught (30% by default): nerves damage, rage up, no umbrella. *"Ehi! Quello è mio!"*
+- **Karma:** at the end of the day, each stolen umbrella adds a 35% chance (max
+  90%) that *your* umbrella got stolen while you were at work.
 
 ## 6. Hazards
 
 | Hazard | Behaviour | Warning | Defence | Twist |
 |---|---|---|---|---|
-| Cacca di cane ✅ | `mine` | stink lines | hop / dodge | left foot = luck |
-| **Aznaram** in monopattino ✅ | `charger` | red striped lane + trap music | dodge / stare / complain | two per scooter later (×2 speed) |
-| Secchio d'acqua sporca ✅ | `splash` | dashed zone + "!" | step away / slow down / umbrella / complain | the portinaia glares at YOU |
-| Portaombrelli ✅ | `stand` | highlight when in reach | — | steal it |
-| Cane che piscia | splash variant | dog stops at a lamppost | dodge | "Tranquillo, non fa niente!" |
-| Auto sulle strisce | wall | hazard lights | detour into the road | "2 MINUTI!", the timer says 47 |
-| Mozziconi | arc projectile + mine | ground shadow | umbrella / dodge | pile up into a slippery layer |
-| Monopattini abbandonati | wall | — | hop / dodge | domino-fall |
-| Muro dello spritz | slow crowd | — | find the gap | dodge = free olive |
-| Rider | charger in bike lane | bell | dodge | smiles; you can't even be angry |
-| Cantiere eterno | moving walls | "Fine lavori: 2019" | — | moves a little every level |
+| Cacca di cane ✅ | `mine` | stink lines | jump / change lane | left foot = luck |
+| Parked car ✅ | `block` | — | change lane (can't jump) | everywhere: sidewalk, crosswalks, bike lane |
+| Double-parked SUV ✅ | `block` | hazard lights | change lane | "2 MINUTI!" |
+| Car parked sideways ✅ | `block`, 2 lanes | — | change lane | blocks two lanes |
+| **Aznaram** in monopattino ✅ | `charger` | flashing red lane + bass thumps | change lane / complain | — |
+| Tram ✅ | `charger` (tram lane) | flashing yellow lane + bell | get off the tracks | the complaint does nothing |
+| Monopattino abbandonato ✅ | `mine` | — | jump | — |
+| Secchio d'acqua sporca ✅ | `splash` | dashed zone + "!" | change lane / umbrella | the portinaia glares at YOU |
+| Portaombrelli ✅ | `stand` | — | run through it | steal one |
+| Coins ✅ | `coin` | — | — | towards the rent |
+| Car door opening | block that appears | door ajar | change lane | M3 |
+| Cane che piscia | splash variant | dog stops at a lamppost | change lane | "Tranquillo, non fa niente!" (M3) |
+| Rider contromano | charger in bike lane | bell | change lane | smiles; you can't even be angry (M3) |
+| Cantiere eterno | moving blocks | "Fine lavori: 2019" | — | M3 |
 
 ✅ = playable in M1.
 
@@ -101,18 +116,15 @@ Biglietto ATM (warp a lane), Nebbia (global slow-mo, you included), Ombrello.
 
 ## 8. Bosses
 
-Implemented as an **arena**: when the player reaches the boss's distance the
-street stops scrolling and the player can move freely in a box until the boss
-is beaten. The clock keeps running.
-
-Shared rule: **the boss has a Nervi bar too.** Every boss follows the loop
-**warning → attack → weak moment**. During the weak moment, LAMENTELA and
-SGUARDO wear down the boss's patience. Three phases, each faster. The player
-never shoots: they dodge, endure and complain at the right moment.
+Bosses are **chase/race set pieces inside the runner**, not separate arenas:
+the street keeps scrolling, the boss attacks through the lanes, and the rage
+complaint is your one weapon. Losing a boss costs time, not the run. The table
+below lists the original ideas for the other days; they'll be reworked into the
+lane format in M3.
 
 | Day | Boss | Attacks | How to win |
 |---|---|---|---|
-| LUN · NoLo | **La Sciura con 3 cani** ✅ | Leashes sweep the sidewalk like tripwires (hop over them); dogs leave poo; phase 3: leashes stretch and shrink into a web. She holds the first 30% of each leash up, so only the outer part trips you | SGUARDO → she stops to gossip (leashes go slack, a ring shows the complaint range) → get close and LAMENTELA. 3 hits |
+| LUN · NoLo | **La Sciura con 3 cani: race to tram 9** ✅ | She runs beside you and cuts into your lane (bump = shoved). Her dogs make trouble ahead: leash barriers across 3–5 lanes (jump), poo trails, a dog charging down your lane. Three phases, more attacks each time. She runs at 91% of your pace with rubber-banding | First to the tram stop. A full rage meter makes her stumble. **Win**: board and ride to the office. **Lose**: the doors close, +2 minutes, run the rest |
 | MAR · Navigli | **Il Muro dello Spritz** | A crowd wall advances; gaps open and close to the beat; spilled spritz = orange slippery puddles | Rhythm: pass through gaps on the beat. Each "permesso, permesso" damages the wall |
 | MER · Porta Venezia | **La Gang degli Aznaram** | Scooter formations; the leader's speaker sets the beat, every bass drop is a charge | Survive 3 songs and the speaker battery dies. In the silence the gang is defenceless |
 | GIO · Centrale | **Il Cantiere Eterno** | The arena shrinks; an excavator arm sweeps; drills send shockwaves; the "Fine lavori" date goes up each phase | Reach the gap before it closes; LAMENTELA the foreman's office |
@@ -197,6 +209,7 @@ See [CONTRIBUTING.md](../CONTRIBUTING.md) and [CONTENT_GUIDE.md](CONTENT_GUIDE.m
 | M0 | Concept, GDD, UI mockup | ✅ |
 | M1 | Grey-box prototype: scrolling street, floating joystick + hop, 3 meters, poo / aznaram / bucket, umbrella theft + karma, stare, complain, bilingual UI, daily seed, game over. Data-driven content, deterministic sim, tests, CI | ✅ |
 | M2 | Vertical slice: Monday/NoLo with pixel art (text sprites), chiptune sound + music, idle narrator lines, Sciura boss fight, `?start=` test URL | ✅ |
-| M3 | Remaining days, all hazards, power-ups, week map, final boss | next |
+| M2.5 | Lane-runner rework after the playtest: 5 lanes incl. tram tracks, swipes + one rage button, parked cars everywhere, coins, chunk-built streets with path validation, Sciura tram race | ✅ |
+| M3 | Remaining days, more hazards (car doors opening, riders, peeing dogs), power-ups, week map, final boss | next |
 | M4 | Share card, pass-the-phone, ghosts, credits screen, left-handed mode, balancing, PWA, adaptive aspect ratio (less letterboxing on short phones) | |
 | M5 | Launch (itch.io + GitHub Pages), daily leaderboard, social push | |

@@ -46,56 +46,100 @@ A hazard = a **behaviour** (how it moves and hurts) + numbers + text.
 
 | behaviour | What it does | Useful `params` |
 |---|---|---|
-| `mine` | Sits still and hurts when you step on it | — |
-| `charger` | Warns with a red lane, then rushes at you | `speed`, `telegraph` (s), `triggerAhead` (px), `nearMiss` (px) |
-| `splash` | A zone next to it activates when you get close | `triggerAhead`, `telegraph`, `duration`, `zoneW`, `zoneH` |
-| `stand` | Something you can steal from (umbrellas) | `noticeChance` (0–1), `reach` (px) |
+| `mine` | On the ground; hurts when you run over it. **Jump** to clear it | `luck` (poo: left foot = luck) |
+| `block` | Solid, like parked cars. **Change lane**, you can't jump it | `hazardLights`, `rotate` (90 = parked sideways) |
+| `charger` | Warns with a flashing lane, then rushes down it at you | `speed`, `telegraph` (s), `triggerAhead` (px), `unblastable` (the complaint can't stop it: the tram) |
+| `splash` | A zone in its lane that activates as you arrive | `telegraph`, `duration`, `zoneLanes`, `zoneH` |
+| `stand` | Run through it to steal an umbrella | `noticeChance` (0–1) |
+| `coin` | One euro. Pick it up | — |
 
-`damageType` decides how you defend: `ground` (hop over it), `water`
-(open an umbrella), `body` (only dodging helps), `none`.
+`damageType`: `ground` (jumping avoids it), `water` (a stolen umbrella blocks it),
+`body` (only changing lane helps), `none`.
 
 `effects` are applied on hit: `shoes`, `nerves` (negative = damage),
-`time` (game minutes lost), `stun` (seconds frozen), `skid` (slide).
+`time` (game minutes lost), `stun` (seconds stopped), `rage` (fills the rage meter).
 
-Example — a cigarette butt you can hop over:
+Other fields: `sprite`, `anim` (frames to cycle), `variants` (sprite palette
+variants, one per spawned copy, e.g. car colours), `showLabel` (show the label
+on the street, like the SUV's *"2 MINUTI!"*).
+
+Example: a café table someone left on the sidewalk.
 
 ```json
 {
   "$schema": "../../schemas/hazard.schema.json",
-  "id": "cigaretteButt",
-  "name": "hazard.cigaretteButt.name",
-  "label": "hazard.cigaretteButt.label",
-  "behaviour": "mine",
-  "damageType": "ground",
-  "size": { "w": 8, "h": 4 },
-  "color": "#EDE6D6",
-  "effects": { "nerves": -2 },
-  "lines": { "onHit": ["radio.butt.1"] },
+  "id": "cafeTable",
+  "name": "hazard.cafeTable.name",
+  "label": "hazard.cafeTable.label",
+  "behaviour": "block",
+  "damageType": "body",
+  "size": { "w": 30, "h": 30 },
+  "color": "#9A6B3F",
+  "effects": { "nerves": -10, "stun": 0.4, "rage": 15 },
   "authors": ["your-handle"]
 }
 ```
 
-Then add `hazard.cigaretteButt.name`, `hazard.cigaretteButt.label` and
-`radio.butt.1` to both language files.
+Then add its strings to both language files, and give it a character in
+`content/chunk-legend.json` so chunks can use it.
 
-Need a behaviour that doesn't exist yet, like "falls from a balcony"? Open an
-issue: new behaviours are TypeScript in `src/sim/world.ts`.
+## 3. Chunks and levels
 
-## 3. Levels (`content/levels/<id>.json`)
+### Chunks (`content/chunks/<id>.json`)
 
-- Distances are in pixels (**20 px ≈ 1 m**). `d = 0` is your front door.
-- Clock values are minutes after midnight: `510` = 08:30, `540` = 09:00.
-- `lanes` describe the street from left (building wall, x = 0) to right (x = 390).
-- `spawns` place hazards by hand: `at` (distance) plus `x` or `lane`.
-- `random` sprinkles hazards with the level's seed: one every `[min, max]` px.
-  The same seed always produces the same street.
+The street is built from **chunks**: short stretches drawn as text, one
+character per lane. The first row is the farthest ahead and the last row is the
+nearest, just like on screen.
 
-To test a spot in a level without walking there, add `?start=<distance>` to
-the URL, e.g. `http://localhost:5173/?start=4400` to begin just before the boss.
+```json
+{
+  "$schema": "../../schemas/chunk.schema.json",
+  "id": "crosswalk-parking",
+  "difficulty": 1,
+  "weight": 3,
+  "rows": [
+    "..C..",
+    "=.CC.o",
+    ".....",
+    "o...o"
+  ],
+  "authors": ["your-handle"]
+}
+```
 
-Balance tips: at base speed you walk 70 px/s. A level should be finishable at
-normal pace with a couple of minutes to spare, and give the player around 1.5
-seconds between big threats.
+Lanes, left to right: **shopfronts · sidewalk · parking · bike lane · tram tracks**.
+Characters (from [`content/chunk-legend.json`](../content/chunk-legend.json)):
+
+| | | | |
+|---|---|---|---|
+| `.` empty | `o` coin | `C` parked car | `S` double-parked SUV |
+| `X` car parked across 2 lanes | `P` poo | `K` dumped e-scooter | `A` aznaram |
+| `D` running dog | `T` tram (tram lane only) | `B` mop bucket (shopfronts only) | `U` umbrella stand (shopfronts only) |
+
+Start a row with `=` to put it on a **zebra crossing** (then the row has 6
+characters: `=` plus 5 lanes). Cars on zebra crossings are encouraged.
+
+`difficulty` 0–3: harder chunks start appearing further along the walk.
+`weight`: how often it's picked. `npm run validate` checks that **every chunk
+has a way through** (you can move one lane per row), so you can't accidentally
+build a wall.
+
+### Levels (`content/levels/<id>.json`)
+
+- Distances are in pixels (**20 px ≈ 1 m**). Clock values are minutes after
+  midnight: `510` = 08:30, `540` = 09:00.
+- `speed`: running speed starts at `start`, grows by `accel` per second up to `max`.
+- `chunks.start`: chunks always placed first; `chunks.pool`: `"all"` or a list.
+- `chunks.fillers`: things sprinkled into the gaps between chunks, like parked
+  cars filling the parking lane or coins on the tram tracks.
+- `ragePerSecond`: Milan annoys you constantly; the meter fills by itself.
+- `boss`: `{ "id": "sciura", "at": 7600 }` starts the tram race there.
+
+To test a spot in a level without running there, add `?start=<distance>` to
+the URL, e.g. `http://localhost:5173/?start=7400` to begin just before the race.
+
+Balance tips: a good run is around 50–60 seconds and arrives a few minutes
+early. Leave about a second between big threats at full speed.
 
 ## 4. Sprites (`content/sprites/<id>.json`)
 
@@ -157,11 +201,12 @@ Songs are tracker patterns: each channel is a list of steps separated by spaces.
 ## 6. Bosses (`content/bosses/<id>.json`)
 
 A boss is behaviour code in `src/sim/bosses/` plus a JSON file for everything
-tunable: patience, phases (speed, amplitude, how often the dogs poo), leash
-length, chat time, damage, sprites and all lines (`intro`, `taunt`, `chat`,
-`hurt`, `defeat`). Put it in a level with
-`"boss": { "id": "sciura", "at": 4500 }`: when the player reaches `at`, the
-street stops scrolling until she's beaten.
+tunable. The Sciura is a **race to the tram**: `params` hold the race length,
+her pace and rubber-banding, how far ahead her attacks appear, the stumble time
+after a complaint, the shove damage, and the penalty for missing the tram.
+`phases` (by race progress, 0 to 1) pick how often she attacks and with what:
+`poo`, `leash` (a barrier across `leashSpan` lanes) or `dog`.
 
-Rebalancing the Sciura or writing her new gossip lines needs no code at all.
-A brand-new boss needs a new script: open an issue with the design first.
+Rebalancing her or writing new lines (`intro`, `taunt`, `attack`, `hurt`,
+`win`, `lose`) needs no code. A brand-new boss needs a new script: open an issue
+with the design first.

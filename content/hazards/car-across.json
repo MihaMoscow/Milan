@@ -1,0 +1,38 @@
+{
+  "$schema": "../../schemas/hazard.schema.json",
+  "id": "carAcross",
+  "name": "hazard.carAcross.name",
+  "label": "hazard.carAcross.label",
+  "behaviour": "block",
+  "damageType": "body",
+  "size": {
+    "w": 60,
+    "h": 32
+  },
+  "color": "#8A8D93",
+  "sprite": "car",
+  "variants": [
+    "grey",
+    "white",
+    "base"
+  ],
+  "params": {
+    "rotate": 90
+  },
+  "effects": {
+    "nerves": -20,
+    "time": 1,
+    "stun": 0.7,
+    "rage": 25
+  },
+  "lines": {
+    "onHit": [
+      "radio.car.1",
+      "radio.car.2",
+      "radio.car.3"
+    ]
+  },
+  "authors": [
+    "Milano da Schivare team"
+  ]
+}

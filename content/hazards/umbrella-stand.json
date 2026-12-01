@@ -6,16 +6,17 @@
   "behaviour": "stand",
   "damageType": "none",
   "size": {
-    "w": 22,
-    "h": 26
+    "w": 24,
+    "h": 24
   },
   "color": "#2E7D5B",
+  "sprite": "umbrellaStand",
   "effects": {
-    "nerves": -15
+    "nerves": -15,
+    "rage": 15
   },
   "params": {
-    "noticeChance": 0.3,
-    "reach": 34
+    "noticeChance": 0.3
   },
   "lines": {
     "onSteal": [
@@ -27,6 +28,5 @@
   },
   "authors": [
     "Milano da Schivare team"
-  ],
-  "sprite": "umbrellaStand"
+  ]
 }

@@ -1,0 +1,16 @@
+{
+  "$schema": "../../schemas/chunk.schema.json",
+  "id": "suv-wall",
+  "difficulty": 2,
+  "weight": 2,
+  "rows": [
+    "SS...",
+    ".....",
+    "..SS.",
+    ".....",
+    ".SS.."
+  ],
+  "authors": [
+    "Milano da Schivare team"
+  ]
+}

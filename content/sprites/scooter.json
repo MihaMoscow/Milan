@@ -1,0 +1,19 @@
+{
+  "$schema": "../../schemas/sprite.schema.json",
+  "id": "scooter",
+  "description": "A shared e-scooter dumped across the sidewalk.",
+  "scale": 2,
+  "frames": {
+    "idle": [
+      "gg..........",
+      "gGg.........",
+      ".gtttttttttk",
+      "kttttttttttk",
+      "kTTTTTTTTTTk",
+      ".kk......kk."
+    ]
+  },
+  "authors": [
+    "Milano da Schivare team"
+  ]
+}

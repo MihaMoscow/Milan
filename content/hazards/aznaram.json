@@ -6,21 +6,26 @@
   "behaviour": "charger",
   "damageType": "body",
   "size": {
-    "w": 30,
-    "h": 44
+    "w": 28,
+    "h": 40
   },
   "color": "#111111",
+  "sprite": "aznaram",
+  "anim": [
+    "ride1",
+    "ride2"
+  ],
   "effects": {
     "nerves": -30,
     "shoes": -5,
     "time": 1,
-    "stun": 0.8
+    "stun": 0.8,
+    "rage": 25
   },
   "params": {
-    "speed": 330,
-    "telegraph": 1.3,
-    "triggerAhead": 520,
-    "nearMiss": 26
+    "speed": 260,
+    "telegraph": 1.1,
+    "triggerAhead": 640
   },
   "lines": {
     "onSpawn": [
@@ -31,6 +36,5 @@
   },
   "authors": [
     "Milano da Schivare team"
-  ],
-  "sprite": "aznaram"
+  ]
 }

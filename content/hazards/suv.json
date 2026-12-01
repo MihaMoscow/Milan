@@ -1,0 +1,37 @@
+{
+  "$schema": "../../schemas/hazard.schema.json",
+  "id": "suv",
+  "name": "hazard.suv.name",
+  "label": "hazard.suv.label",
+  "behaviour": "block",
+  "damageType": "body",
+  "size": {
+    "w": 32,
+    "h": 50
+  },
+  "color": "#2A2C31",
+  "sprite": "car",
+  "variants": [
+    "black"
+  ],
+  "showLabel": true,
+  "params": {
+    "hazardLights": 1
+  },
+  "effects": {
+    "nerves": -20,
+    "time": 1,
+    "stun": 0.7,
+    "rage": 25
+  },
+  "lines": {
+    "onHit": [
+      "radio.car.1",
+      "radio.car.2",
+      "radio.car.3"
+    ]
+  },
+  "authors": [
+    "Milano da Schivare team"
+  ]
+}

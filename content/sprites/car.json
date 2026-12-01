@@ -1,0 +1,57 @@
+{
+  "$schema": "../../schemas/sprite.schema.json",
+  "id": "car",
+  "description": "A parked car, seen from above. Colour variants are picked per car.",
+  "scale": 2,
+  "frames": {
+    "idle": [
+      "...kkkkkkkkkk...",
+      "..krrrrrrrrrrk..",
+      ".krrrrrrrrrrrrk.",
+      ".krrcrrrrrrcrrk.",
+      "kkrrrrrrrrrrrrkk",
+      "kkreeeeeeeeeerkk",
+      "kkeeeeeeeeeeeekk",
+      ".keeeeeeeeeeeek.",
+      ".krEEEEEEEEEErk.",
+      "kkrrrrrrrrrrrrkk",
+      ".krrrrrrrrrrrrk.",
+      ".krRrrrrrrrrRrk.",
+      ".krRrrrrrrrrRrk.",
+      ".krRrrrrrrrrRrk.",
+      ".krRrrrrrrrrRrk.",
+      ".krRrrrrrrrrRrk.",
+      ".krRrrrrrrrrRrk.",
+      ".krrrrrrrrrrrrk.",
+      ".krEEEEEEEEEErk.",
+      "kkeeeeeeeeeeeekk",
+      "kkreeeeeeeeeerkk",
+      "kkrrrrrrrrrrrrkk",
+      ".krrrrrrrrrrrrk.",
+      ".korrrrrrrrrrok.",
+      "..krrrrrrrrrrk..",
+      "...kkkkkkkkkk..."
+    ]
+  },
+  "variants": {
+    "white": {
+      "r": "#E9E6DF",
+      "R": "#C9C2B2"
+    },
+    "grey": {
+      "r": "#8A8D93",
+      "R": "#6B6E76"
+    },
+    "blue": {
+      "r": "#3A5C94",
+      "R": "#22375C"
+    },
+    "black": {
+      "r": "#2A2C31",
+      "R": "#151619"
+    }
+  },
+  "authors": [
+    "Milano da Schivare team"
+  ]
+}

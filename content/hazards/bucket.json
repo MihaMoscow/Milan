@@ -7,19 +7,20 @@
   "damageType": "water",
   "size": {
     "w": 18,
-    "h": 20
+    "h": 18
   },
   "color": "#5B87A6",
+  "sprite": "bucket",
   "effects": {
     "shoes": -30,
-    "nerves": -8
+    "nerves": -8,
+    "rage": 25
   },
   "params": {
-    "triggerAhead": 110,
-    "telegraph": 0.9,
-    "duration": 0.7,
-    "zoneW": 96,
-    "zoneH": 64
+    "telegraph": 0.8,
+    "duration": 0.6,
+    "zoneLanes": 1,
+    "zoneH": 80
   },
   "lines": {
     "onSpawn": [
@@ -30,6 +31,5 @@
   },
   "authors": [
     "Milano da Schivare team"
-  ],
-  "sprite": "bucket"
+  ]
 }

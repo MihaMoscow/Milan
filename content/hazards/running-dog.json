@@ -1,0 +1,31 @@
+{
+  "$schema": "../../schemas/hazard.schema.json",
+  "id": "runningDog",
+  "name": "hazard.runningDog.name",
+  "label": "hazard.runningDog.label",
+  "behaviour": "charger",
+  "damageType": "ground",
+  "size": {
+    "w": 22,
+    "h": 16
+  },
+  "color": "#B07A40",
+  "sprite": "dog",
+  "anim": [
+    "walk1",
+    "walk2"
+  ],
+  "effects": {
+    "nerves": -6,
+    "stun": 0.3,
+    "rage": 10
+  },
+  "params": {
+    "speed": 200,
+    "telegraph": 0.5,
+    "triggerAhead": 560
+  },
+  "authors": [
+    "Milano da Schivare team"
+  ]
+}

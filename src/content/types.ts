@@ -1,6 +1,6 @@
 // Shapes of the JSON files under content/. Keep in sync with schemas/*.schema.json.
 
-export type Behaviour = 'mine' | 'charger' | 'splash' | 'stand';
+export type Behaviour = 'mine' | 'block' | 'charger' | 'splash' | 'stand' | 'coin';
 export type DamageType = 'ground' | 'body' | 'water' | 'none';
 
 export interface Effects {
@@ -10,8 +10,8 @@ export interface Effects {
   time?: number;
   /** Seconds the player can't move. */
   stun?: number;
-  /** Sideways slide strength. */
-  skid?: number;
+  /** How much the rage meter fills. */
+  rage?: number;
 }
 
 export interface HazardDef {
@@ -23,6 +23,9 @@ export interface HazardDef {
   size: { w: number; h: number };
   color: string;
   sprite?: string;
+  anim?: string[];
+  variants?: string[];
+  showLabel?: boolean;
   effects: Effects;
   params?: Record<string, number>;
   lines?: { onSpawn?: string[]; onHit?: string[]; onSteal?: string[]; onCaught?: string[] };
@@ -31,25 +34,7 @@ export interface HazardDef {
 
 export interface Lane {
   id: string;
-  from: number;
-  to: number;
   color: string;
-  walkable: boolean;
-}
-
-export interface SpawnDef {
-  at: number;
-  hazard: string;
-  x?: number;
-  lane?: string;
-}
-
-export interface RandomSpawnDef {
-  hazard: string;
-  lane: string;
-  every: [number, number];
-  from?: number;
-  to?: number;
 }
 
 export interface LevelDef {
@@ -61,10 +46,16 @@ export interface LevelDef {
   startClock: number;
   deadlineClock: number;
   secondsPerMinute: number;
-  speeds: { base: number; hurry: number; slow: number; strafe: number };
+  speed: { start: number; max: number; accel: number };
+  ragePerSecond?: number;
   lanes: Lane[];
-  spawns: SpawnDef[];
-  random?: RandomSpawnDef[];
+  chunks: {
+    start?: string[];
+    pool: 'all' | string[];
+    rowSpacing: number;
+    gapRows: [number, number];
+    fillers?: { hazard: string; lane: number; chance: number; solid?: boolean }[];
+  };
   music?: string;
   boss?: { id: string; at: number };
   narration?: {
@@ -72,10 +63,29 @@ export interface LevelDef {
     idle?: string[];
     idleEvery?: [number, number];
     bossStart?: string[];
-    bossEnd?: string[];
+    bossWon?: string[];
+    bossLost?: string[];
   };
   authors: string[];
 }
+
+export interface ChunkDef {
+  id: string;
+  difficulty: number;
+  weight?: number;
+  rows: string[];
+  authors: string[];
+}
+
+export interface LegendCell {
+  hazard: string;
+  span?: number;
+  solid?: boolean;
+  lanes?: number[];
+}
+
+export type Lang = 'it' | 'en';
+export type Strings = Record<string, string>;
 
 export interface SpriteDef {
   id: string;
@@ -96,19 +106,19 @@ export interface MusicDef {
   authors: string[];
 }
 
+export type BossAttack = 'poo' | 'leash' | 'dog';
+
 export interface BossPhase {
-  until: number;
-  speed: number;
-  amp: number;
-  pooEvery?: [number, number];
-  web?: boolean;
+  from: number;
+  attackEvery: [number, number];
+  attacks: BossAttack[];
+  leashSpan?: number;
 }
 
 export interface BossDef {
   id: string;
   script: 'sciura';
   name: string;
-  patience: number;
   music?: string;
   sprites: { boss: string; minion?: string; minionVariants?: string[] };
   params: Record<string, number>;
@@ -121,7 +131,6 @@ export interface BossDef {
 export interface SimContent {
   hazards: Map<string, HazardDef>;
   bosses: Map<string, BossDef>;
+  chunks: Map<string, ChunkDef>;
+  legend: Record<string, LegendCell>;
 }
-
-export type Lang = 'it' | 'en';
-export type Strings = Record<string, string>;

@@ -1,0 +1,15 @@
+{
+  "$schema": "../../schemas/chunk.schema.json",
+  "id": "shop-bucket",
+  "difficulty": 1,
+  "weight": 2,
+  "rows": [
+    "B...o",
+    "....o",
+    "U.o..",
+    "..o.."
+  ],
+  "authors": [
+    "Milano da Schivare team"
+  ]
+}

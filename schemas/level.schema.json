@@ -14,16 +14,11 @@
     "startClock",
     "deadlineClock",
     "secondsPerMinute",
-    "speeds",
+    "speed",
     "lanes",
-    "spawns",
+    "chunks",
     "authors"
   ],
-  "definitions": {
-    "laneId": {
-      "type": "string"
-    }
-  },
   "properties": {
     "$schema": {
       "type": "string"
@@ -65,134 +60,25 @@
       "maximum": 30,
       "description": "Real seconds per game minute."
     },
-    "speeds": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "base",
-        "hurry",
-        "slow",
-        "strafe"
-      ],
-      "properties": {
-        "base": {
-          "type": "number",
-          "minimum": 10
-        },
-        "hurry": {
-          "type": "number",
-          "minimum": 10
-        },
-        "slow": {
-          "type": "number",
-          "minimum": 0
-        },
-        "strafe": {
-          "type": "number",
-          "minimum": 10
-        }
-      }
-    },
     "lanes": {
       "type": "array",
-      "minItems": 1,
+      "minItems": 3,
+      "maxItems": 6,
+      "description": "Lanes from left (shopfronts) to right. All the same width.",
       "items": {
         "type": "object",
         "additionalProperties": false,
         "required": [
           "id",
-          "from",
-          "to",
-          "color",
-          "walkable"
+          "color"
         ],
         "properties": {
           "id": {
             "type": "string"
           },
-          "from": {
-            "type": "number",
-            "minimum": 0,
-            "maximum": 390
-          },
-          "to": {
-            "type": "number",
-            "minimum": 0,
-            "maximum": 390
-          },
           "color": {
             "type": "string",
             "pattern": "^#[0-9a-fA-F]{6}$"
-          },
-          "walkable": {
-            "type": "boolean"
-          }
-        }
-      }
-    },
-    "spawns": {
-      "type": "array",
-      "description": "Hand-placed hazards. Give x (centre, px) or lane (random x inside it), or both.",
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "at",
-          "hazard"
-        ],
-        "properties": {
-          "at": {
-            "type": "number",
-            "minimum": 0
-          },
-          "hazard": {
-            "type": "string"
-          },
-          "x": {
-            "type": "number",
-            "minimum": 0,
-            "maximum": 390
-          },
-          "lane": {
-            "$ref": "#/definitions/laneId"
-          }
-        }
-      }
-    },
-    "random": {
-      "type": "array",
-      "description": "Seeded random sprinkling: one hazard every [min,max] px between from and to.",
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "hazard",
-          "lane",
-          "every"
-        ],
-        "properties": {
-          "hazard": {
-            "type": "string"
-          },
-          "lane": {
-            "$ref": "#/definitions/laneId"
-          },
-          "every": {
-            "type": "array",
-            "minItems": 2,
-            "maxItems": 2,
-            "items": {
-              "type": "number",
-              "minimum": 20
-            }
-          },
-          "from": {
-            "type": "number",
-            "minimum": 0
-          },
-          "to": {
-            "type": "number",
-            "minimum": 0
           }
         }
       }
@@ -230,7 +116,13 @@
             "type": "string"
           }
         },
-        "bossEnd": {
+        "bossWon": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "bossLost": {
           "type": "array",
           "items": {
             "type": "string"
@@ -256,7 +148,7 @@
         "id",
         "at"
       ],
-      "description": "Boss encounter: when the player reaches `at`, scrolling stops until the boss is beaten.",
+      "description": "Boss encounter: starts when the player reaches `at`.",
       "properties": {
         "id": {
           "type": "string"
@@ -266,6 +158,116 @@
           "minimum": 0
         }
       }
+    },
+    "speed": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "start",
+        "max",
+        "accel"
+      ],
+      "description": "Running speed in px/s (20 px \u2248 1 m). It starts at `start` and grows by `accel` every second up to `max`.",
+      "properties": {
+        "start": {
+          "type": "number",
+          "minimum": 50
+        },
+        "max": {
+          "type": "number",
+          "minimum": 50
+        },
+        "accel": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "chunks": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "pool",
+        "rowSpacing",
+        "gapRows"
+      ],
+      "description": "The street is built from chunks (content/chunks/), picked with the day's seed. Harder chunks unlock as you go.",
+      "properties": {
+        "start": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Chunks always placed first, in order."
+        },
+        "pool": {
+          "oneOf": [
+            {
+              "const": "all"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          ],
+          "description": "Chunk ids to pick from, or \"all\"."
+        },
+        "rowSpacing": {
+          "type": "number",
+          "minimum": 40,
+          "maximum": 200,
+          "description": "Pixels between chunk rows."
+        },
+        "gapRows": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "description": "Empty rows between chunks [min, max]."
+        },
+        "fillers": {
+          "type": "array",
+          "description": "Things sprinkled into the empty rows between chunks (e.g. the parking lane full of parked cars). At most one solid filler per row, so there's always a way through.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "hazard",
+              "lane",
+              "chance"
+            ],
+            "properties": {
+              "hazard": {
+                "type": "string"
+              },
+              "lane": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "chance": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "solid": {
+                "type": "boolean",
+                "description": "Blocks the lane (cars)."
+              }
+            }
+          }
+        }
+      }
+    },
+    "ragePerSecond": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 50,
+      "description": "Milan annoys you constantly: the rage meter fills this much per second just from running."
     }
   }
 }

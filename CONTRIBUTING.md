@@ -19,6 +19,7 @@ request: someone will translate it.
 | Fix or improve a translation | 🟢 no code | `content/i18n/it.json`, `content/i18n/en.json` |
 | Propose a new hazard or character | 🟢 no code | [Open a "Hazard" issue](../../issues/new?template=hazard.yml) |
 | Add a hazard that uses an existing behaviour | 🟡 JSON | `content/hazards/` — see [docs/CONTENT_GUIDE.md](docs/CONTENT_GUIDE.md) |
+| Design a stretch of street (a chunk) | 🟢 text grid | `content/chunks/` — see the guide |
 | Add or tune a level | 🟡 JSON | `content/levels/` — see the guide |
 | Draw or fix sprites | 🟡 text pixel art | `content/sprites/` — see the guide |
 | Compose music | 🟡 tracker text | `content/music/` |
@@ -67,6 +68,7 @@ npm run check    # validates content + typechecks + runs tests (CI runs this too
 ```
 content/         ← game data (CC BY-SA). Contributors mostly work here.
   hazards/       one JSON per hazard/character
+  chunks/        stretches of street drawn as text grids (chunk-legend.json maps characters)
   levels/        one JSON per day
   bosses/        boss tuning and lines
   sprites/       pixel art as text (palette.json holds the colours)

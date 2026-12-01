@@ -36,11 +36,13 @@
     "behaviour": {
       "enum": [
         "mine",
+        "block",
         "charger",
         "splash",
-        "stand"
+        "stand",
+        "coin"
       ],
-      "description": "mine = static, hurts on contact; charger = telegraphs then rushes at you; splash = zone that activates when you get close; stand = interactive object (steal an umbrella)."
+      "description": "mine = on the ground, jump over it; block = solid (parked cars), change lane; charger = warns, then rushes down its lane; splash = a zone that activates as you arrive; stand = run through to steal an umbrella; coin = pick it up."
     },
     "damageType": {
       "enum": [
@@ -49,7 +51,7 @@
         "water",
         "none"
       ],
-      "description": "ground: avoided by hopping. water: blocked by an open umbrella. body: only dodging helps."
+      "description": "ground: jumping avoids it. water: an open umbrella blocks it. body: only changing lane helps."
     },
     "size": {
       "type": "object",
@@ -107,17 +109,17 @@
           "maximum": 5,
           "description": "Seconds you can't move."
         },
-        "skid": {
+        "rage": {
           "type": "number",
           "minimum": 0,
-          "maximum": 3,
-          "description": "Sideways slide strength."
+          "maximum": 100,
+          "description": "How much this fills your rage meter."
         }
       }
     },
     "params": {
       "type": "object",
-      "description": "Behaviour tuning. charger: speed, telegraph, triggerAhead, nearMiss. splash: triggerAhead, telegraph, duration, zoneW, zoneH. stand: noticeChance (0-1), reach.",
+      "description": "Behaviour tuning. charger: speed, telegraph, triggerAhead, unblastable. splash: telegraph, duration, zoneLanes, zoneH. stand: noticeChance (0-1). block: hazardLights, rotate.",
       "additionalProperties": {
         "type": "number"
       }
@@ -160,6 +162,24 @@
         "type": "string"
       },
       "description": "Credited in the game."
+    },
+    "anim": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Sprite frames to cycle through."
+    },
+    "variants": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Sprite palette variants; each spawned copy gets one (e.g. car colours)."
+    },
+    "showLabel": {
+      "type": "boolean",
+      "description": "Show the label above it on the street (e.g. \"2 MINUTI!\")."
     }
   }
 }

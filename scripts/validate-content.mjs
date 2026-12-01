@@ -17,6 +17,8 @@ const validateLevel = ajv.compile(read('schemas/level.schema.json'));
 const validateSprite = ajv.compile(read('schemas/sprite.schema.json'));
 const validateMusic = ajv.compile(read('schemas/music.schema.json'));
 const validateBoss = ajv.compile(read('schemas/boss.schema.json'));
+const validateChunk = ajv.compile(read('schemas/chunk.schema.json'));
+const validateLegend = ajv.compile(read('schemas/chunk-legend.schema.json'));
 const schemaErrors = (file, v) => v.errors.forEach((e) => err(file, `${e.instancePath || '/'} ${e.message}`));
 
 const errors = [];
@@ -103,6 +105,49 @@ for (const f of list('content/hazards')) {
   for (const arr of Object.values(h.lines ?? {})) for (const k of arr) needKey(f, k);
 }
 
+// chunks
+const legendFile = 'content/chunk-legend.json';
+const legend = read(legendFile);
+if (!validateLegend(legend)) schemaErrors(legendFile, validateLegend);
+for (const [ch, cell] of Object.entries(legend.cells ?? {})) if (!hazards.has(cell.hazard)) err(legendFile, `"${ch}": unknown hazard "${cell.hazard}"`);
+const LANES = 5;
+const chunks = new Map();
+for (const f of list('content/chunks')) {
+  const c = read(f);
+  if (!validateChunk(c)) { schemaErrors(f, validateChunk); continue; }
+  if (chunks.has(c.id)) err(f, `duplicate chunk id "${c.id}"`);
+  chunks.set(c.id, c);
+  // free[r] = set of lanes in row r a runner can stand in (not covered by something solid)
+  const free = [];
+  c.rows.forEach((raw, r) => {
+    const row = raw.startsWith('=') ? raw.slice(1) : raw;
+    if (row.length !== LANES) { err(f, `row ${r} "${raw}" must have ${LANES} cells (one per lane)`); return; }
+    const solid = new Set();
+    for (let i = 0; i < row.length; i++) {
+      const ch = row[i];
+      if (ch === '.') continue;
+      const cell = legend.cells?.[ch];
+      if (!cell) { err(f, `row ${r}: "${ch}" is not in ${legendFile}`); continue; }
+      const span = cell.span ?? 1;
+      if (cell.lanes && !cell.lanes.includes(i)) err(f, `row ${r}: "${ch}" can only go in lane(s) ${cell.lanes.join(', ')}`);
+      if (i + span > LANES) err(f, `row ${r}: "${ch}" spans ${span} lanes and runs off the street`);
+      for (let k = 1; k < span; k++) if (row[i + k] && row[i + k] !== '.') err(f, `row ${r}: lane ${i + k} is covered by "${ch}" and must be '.'`);
+      if (cell.solid) for (let k = 0; k < span; k++) solid.add(i + k);
+    }
+    free.push(new Set([...Array(LANES).keys()].filter((l) => !solid.has(l))));
+  });
+  // There must be a way through: from the nearest row to the farthest, moving at most one lane per row.
+  if (free.length === c.rows.length) {
+    let reach = new Set(free[free.length - 1]);
+    for (let r = free.length - 2; r >= 0 && reach.size; r--) {
+      const next = new Set();
+      for (const l of reach) for (const n of [l - 1, l, l + 1]) if (free[r].has(n)) next.add(n);
+      reach = next;
+    }
+    if (!reach.size) err(f, 'there is no way through this chunk (moving at most one lane per row)');
+  }
+}
+
 // levels
 const orders = new Set();
 for (const f of list('content/levels')) {
@@ -115,29 +160,25 @@ for (const f of list('content/levels')) {
   orders.add(lv.order);
   needKey(f, lv.day);
   needKey(f, lv.zone);
-  for (const key of ['start', 'idle', 'bossStart', 'bossEnd']) for (const k of lv.narration?.[key] ?? []) needKey(f, k);
+  for (const key of ['start', 'idle', 'bossStart', 'bossWon', 'bossLost']) for (const k of lv.narration?.[key] ?? []) needKey(f, k);
+  if (lv.lanes.length !== LANES) err(f, `levels currently need exactly ${LANES} lanes`);
+  for (const id of [...(lv.chunks.start ?? []), ...(Array.isArray(lv.chunks.pool) ? lv.chunks.pool : [])]) if (!chunks.has(id)) err(f, `unknown chunk "${id}"`);
+  if (lv.chunks.gapRows[1] < lv.chunks.gapRows[0]) err(f, 'chunks.gapRows[1] must be >= gapRows[0]');
+  if (lv.speed.max < lv.speed.start) err(f, 'speed.max must be >= speed.start');
+  for (const fl of lv.chunks.fillers ?? []) {
+    if (!hazards.has(fl.hazard)) err(f, `unknown filler hazard "${fl.hazard}"`);
+    if (fl.lane >= LANES) err(f, `filler lane ${fl.lane} does not exist`);
+  }
   if (lv.music && !music.has(lv.music)) err(f, `unknown music "${lv.music}"`);
   if (lv.boss) {
     if (!bosses.has(lv.boss.id)) err(f, `unknown boss "${lv.boss.id}"`);
     if (lv.boss.at >= lv.length) err(f, 'boss.at must be before the end of the level');
   }
   if (lv.deadlineClock <= lv.startClock) err(f, 'deadlineClock must be after startClock');
-  const lanes = new Set(lv.lanes.map((l) => l.id));
-  for (const l of lv.lanes) if (l.to <= l.from) err(f, `lane "${l.id}" has to <= from`);
-  if (!lv.lanes.some((l) => l.walkable)) err(f, 'at least one lane must be walkable');
-  for (const s of [...lv.spawns, ...(lv.random ?? [])]) {
-    if (!hazards.has(s.hazard)) err(f, `unknown hazard "${s.hazard}"`);
-    if (s.lane && !lanes.has(s.lane)) err(f, `unknown lane "${s.lane}"`);
-  }
-  for (const s of lv.spawns) {
-    if (s.x === undefined && !s.lane) err(f, `spawn at ${s.at} needs "x" or "lane"`);
-    if (s.at > lv.length) err(f, `spawn at ${s.at} is beyond level length ${lv.length}`);
-  }
-  for (const r of lv.random ?? []) if (r.every[1] < r.every[0]) err(f, `random ${r.hazard}: every[1] must be >= every[0]`);
 }
 
 if (errors.length) {
   console.error(`✗ Content validation failed (${errors.length}):\n  ` + errors.join('\n  '));
   process.exit(1);
 }
-console.log(`✓ Content OK — ${hazards.size} hazards, ${bosses.size} bosses, ${orders.size} levels, ${sprites.size} sprites, ${music.size} tracks, ${langNames.length} languages, ${allKeys.size} strings.`);
+console.log(`✓ Content OK — ${hazards.size} hazards, ${chunks.size} chunks, ${bosses.size} bosses, ${orders.size} levels, ${sprites.size} sprites, ${music.size} tracks, ${langNames.length} languages, ${allKeys.size} strings.`);

@@ -1,0 +1,16 @@
+{
+  "$schema": "../../schemas/chunk.schema.json",
+  "id": "rush-hour",
+  "difficulty": 3,
+  "weight": 2,
+  "rows": [
+    "CC.CC",
+    ".....",
+    "C.CC.",
+    ".....",
+    "CC..C"
+  ],
+  "authors": [
+    "Milano da Schivare team"
+  ]
+}
