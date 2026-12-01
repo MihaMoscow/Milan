@@ -4,10 +4,10 @@
   "difficulty": 1,
   "weight": 3,
   "rows": [
-    "..C..",
-    "=.CC.o",
-    ".....",
-    "o...o"
+    "..C.",
+    "=.CCo",
+    "....",
+    "o..o"
   ],
   "authors": [
     "Milano da Schivare team"

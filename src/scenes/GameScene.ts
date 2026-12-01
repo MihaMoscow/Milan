@@ -4,7 +4,7 @@ import Phaser from 'phaser';
 import { getLevel, music, simContent } from '../content/registry';
 import { t, sub } from '../i18n';
 import { audio, type Sfx } from '../audio/audio';
-import { DT, JUMP_TIME, PLAYER_H, PLAYER_W, RAGE_MAX, STREET_X0, World, type Entity, type GameEvent } from '../sim/world';
+import { DT, JUMP_TIME, PLAYER_H, PLAYER_W, RAGE_MAX, STREET_W, STREET_X0, World, type Entity, type GameEvent } from '../sim/world';
 import { Controls } from '../ui/controls';
 import { C, CSS, W, button, formatClock, hex, setupCamera, txt } from '../ui/kit';
 import { hasSprite, spriteScale, texKey } from '../ui/sprites';
@@ -37,6 +37,8 @@ export class GameScene extends Phaser.Scene {
   private labels = new Map<number, Phaser.GameObjects.Text>();
   private images = new Map<string, Phaser.GameObjects.Image>();
   private usedImages = new Set<string>();
+  private signs = new Map<string, Phaser.GameObjects.Text>();
+  private usedSigns = new Set<string>();
   private playerImg!: Phaser.GameObjects.Image;
   private hud: Record<string, Phaser.GameObjects.Text> = {};
   private ui: Record<string, Phaser.GameObjects.Text> = {};
@@ -59,6 +61,7 @@ export class GameScene extends Phaser.Scene {
     this.finished = false;
     this.labels = new Map();
     this.images = new Map();
+    this.signs = new Map();
     this.toastQueue = [];
     this.toastUntil = 0;
     this.pauseLayer = undefined;
@@ -297,48 +300,64 @@ export class GameScene extends Phaser.Scene {
     const top = w.cameraD + (PLAYER_SY - FIELD_TOP);
     const bottom = w.cameraD - (FIELD_BOTTOM - PLAYER_SY);
     const H = FIELD_BOTTOM - FIELD_TOP;
+    const streetR = STREET_X0 + STREET_W;
     const laneL = (i: number) => STREET_X0 + i * lw;
-    const each = (step: number, offset: number, fn: (d: number, y: number) => void) => {
-      for (let d = Math.floor((bottom - offset) / step) * step + offset; d < top + step; d += step) fn(d, this.sy(d));
+    const idx = (id: string) => lv.lanes.findIndex((l) => l.id === id);
+    const each = (step: number, offset: number, fn: (d: number, y: number, k: number) => void) => {
+      for (let d = Math.floor((bottom - offset - step) / step) * step + offset; d < top + step; d += step) fn(d, this.sy(d), Math.round((d - offset) / step));
     };
     g.clear();
 
-    // Building facades on the far left.
-    g.fillStyle(0xb89d78).fillRect(0, FIELD_TOP, STREET_X0, H);
-    each(260, 0, (d, y) => {
-      g.fillStyle(0x3a2a1e).fillRect(4, y - 44, 16, 40);
-      const colors = [0x2e7d5b, 0xb03a2e, 0x2f4a7a];
-      g.fillStyle(colors[Math.abs(Math.round(d / 260)) % 3]).fillRect(0, y - 56, STREET_X0 + 4, 8);
-    });
-
     lv.lanes.forEach((lane, i) => g.fillStyle(hex(lane.color)).fillRect(laneL(i), FIELD_TOP, lw, H));
 
-    // Pavement tiles on the two sidewalk lanes.
+    // Sidewalk tiles.
+    const shops = idx('shops'), side = idx('sidewalk'), park = idx('parking'), road = idx('road');
+    const walkFrom = laneL(Math.max(0, Math.min(shops, side)));
+    const walkTo = park >= 0 ? laneL(park) : laneL(side + 1);
     g.fillStyle(0x000000, 0.08);
-    each(TILE, 0, (_d, y) => g.fillRect(laneL(0), y, lw * 2, 2));
-    for (let x = laneL(0) + TILE; x < laneL(2); x += TILE) g.fillRect(x, FIELD_TOP, 2, H);
-    // Kerb between sidewalk and parking.
-    g.fillStyle(0xd9d6ce).fillRect(laneL(2) - 2, FIELD_TOP, 4, H);
-    // Parking bays.
-    g.fillStyle(0xd9d6ce, 0.5);
-    each(110, 0, (_d, y) => g.fillRect(laneL(2) + 6, y, lw - 12, 2));
-    g.fillRect(laneL(2) + lw - 3, FIELD_TOP, 2, H);
-    // Bike lane stencil.
-    each(420, 200, (_d, y) => {
-      g.lineStyle(2, 0xe9b9ac, 0.7).strokeCircle(laneL(3) + lw / 2 - 9, y, 6).strokeCircle(laneL(3) + lw / 2 + 9, y, 6);
-      g.lineBetween(laneL(3) + lw / 2 - 9, y, laneL(3) + lw / 2, y - 8).lineBetween(laneL(3) + lw / 2, y - 8, laneL(3) + lw / 2 + 9, y);
-    });
-    // Tram rails and sleepers.
-    const tx = laneL(4) + lw / 2;
-    g.fillStyle(0x2a2c31);
-    each(24, 0, (_d, y) => g.fillRect(tx - 22, y, 44, 4));
-    g.fillStyle(0x8a8d93).fillRect(tx - 16, FIELD_TOP, 3, H).fillRect(tx + 13, FIELD_TOP, 3, H);
+    each(TILE, 0, (_d, y) => g.fillRect(walkFrom, y, walkTo - walkFrom, 2));
+    for (let x = walkFrom + TILE; x < walkTo; x += TILE) g.fillRect(x, FIELD_TOP, 2, H);
+    if (park >= 0) {
+      g.fillStyle(0xd9d6ce).fillRect(laneL(park) - 2, FIELD_TOP, 4, H);
+      g.fillStyle(0xd9d6ce, 0.5);
+      each(110, 0, (_d, y) => g.fillRect(laneL(park) + 6, y, lw - 12, 2));
+    }
+    if (road >= 0) {
+      const rx = laneL(road) + lw / 2;
+      g.fillStyle(0xe8e5dd, 0.55);
+      each(90, 0, (_d, y) => g.fillRect(laneL(road) + 3, y, 3, 40));
+      g.fillStyle(0x2a2c31);
+      each(24, 0, (_d, y) => g.fillRect(rx - 20, y, 40, 4));
+      g.fillStyle(0x8a8d93).fillRect(rx - 15, FIELD_TOP, 3, H).fillRect(rx + 12, FIELD_TOP, 3, H);
+    }
 
-    // Manhole covers.
-    each(520, 130, (d, y) => {
-      const x = laneL(1) + 14 + (Math.abs(Math.round(d / 520) * 7919) % (lw - 28));
+    // Manhole covers and drain grates.
+    each(520, 130, (_d, y, k) => {
+      const x = laneL(side) + 14 + (Math.abs(k * 7919) % (lw - 28));
       g.fillStyle(0x6b6e76).fillCircle(x, y, 10);
       g.lineStyle(2, 0x4a4c52).strokeCircle(x, y, 10).lineBetween(x - 6, y, x + 6, y).lineBetween(x, y - 6, x, y + 6);
+    });
+
+    // Buildings on both sides: the street is narrow.
+    const facade = [0xb89d78, 0xc9a982, 0xa8876a, 0xd2b48c];
+    const awnings = [0x2e7d5b, 0xb03a2e, 0x2f4a7a, 0x7a3b5c, 0xf26b1d];
+    const signs = lv.shops ?? [];
+    each(240, 0, (_d, y, k) => {
+      const kk = Math.abs(k);
+      // left: shopfronts with signs
+      g.fillStyle(facade[kk % facade.length]).fillRect(0, y - 240, STREET_X0, 240);
+      g.fillStyle(0x000000, 0.25).fillRect(STREET_X0 - 3, y - 240, 3, 240);
+      g.fillStyle(0x3a2a1e).fillRect(STREET_X0 - 14, y - 70, 14, 46);
+      g.fillStyle(0x8fb3c9, 0.75).fillRect(STREET_X0 - 16, y - 150, 16, 60);
+      g.lineStyle(2, 0x3a2a1e).strokeRect(STREET_X0 - 16, y - 150, 16, 60);
+      for (let i = 0; i < 4; i++) g.fillStyle(i % 2 ? C.cream : awnings[kk % awnings.length]).fillRect(STREET_X0 - 22, y - 160 + i * 16, 22, 8);
+      if (signs.length) this.sign(`s${k}`, signs[kk % signs.length], 14, y - 120);
+      // right: the opposite sidewalk and buildings
+      g.fillStyle(0x8f8c85).fillRect(streetR, y - 240, 14, 240);
+      g.fillStyle(0xd9d6ce).fillRect(streetR, y - 240, 2, 240);
+      g.fillStyle(facade[(kk + 2) % facade.length]).fillRect(streetR + 14, y - 240, W - streetR - 14, 240);
+      g.fillStyle(0x8fb3c9, 0.7).fillRect(streetR + 20, y - 200, 12, 18).fillRect(streetR + 20, y - 120, 12, 18);
+      g.fillStyle(0x2a2c31).fillRect(streetR + 4, y - 40, 6, 6);
     });
 
     // Zebra crossings placed by chunks.
@@ -346,7 +365,7 @@ export class GameScene extends Phaser.Scene {
       const y = this.sy(cd);
       if (y < FIELD_TOP - 40 || y > FIELD_BOTTOM + 40) continue;
       g.fillStyle(0xe8e5dd, 0.92);
-      for (let x = STREET_X0 + 4; x < W; x += 18) g.fillRect(x, y - 26, 10, 52);
+      for (let x = STREET_X0 + 4; x < streetR; x += 18) g.fillRect(x, y - 26, 10, 52);
     }
 
     // Tram stop at the end of the race.
@@ -354,9 +373,9 @@ export class GameScene extends Phaser.Scene {
     if (stop !== null) {
       const y = this.sy(stop);
       if (y > FIELD_TOP - 60 && y < FIELD_BOTTOM + 30) {
-        g.fillStyle(C.yellow).fillRect(STREET_X0, y - 6, W - STREET_X0, 6);
-        g.fillStyle(C.ink).fillRect(STREET_X0, y, W - STREET_X0, 2);
-        this.label('stop', `${t('ui.stop')} · ${t('ui.raceLabel')}`, laneL(2), y - 14, CSS.yellow);
+        g.fillStyle(C.yellow).fillRect(STREET_X0, y - 6, STREET_W, 6);
+        g.fillStyle(C.ink).fillRect(STREET_X0, y, STREET_W, 2);
+        this.label('stop', `${t('ui.stop')} · ${t('ui.raceLabel')}`, W / 2, y - 14, CSS.yellow);
       } else this.hideLabel('stop');
     }
 
@@ -368,6 +387,20 @@ export class GameScene extends Phaser.Scene {
       for (let x = 20; x < W; x += 60) g.fillStyle(0x8fb3c9).fillRect(x, oy - 60, 30, 22);
       this.label('office', t('ui.office'), W / 2, oy - 22, CSS.bg, 14);
     } else this.hideLabel('office');
+
+    for (const [key, sgn] of this.signs) if (!this.usedSigns.has(key)) { sgn.destroy(); this.signs.delete(key); }
+    this.usedSigns.clear();
+  }
+
+  /** A vertical shop sign on the left-hand buildings. */
+  private sign(key: string, text: string, x: number, y: number): void {
+    let sg = this.signs.get(key);
+    if (!sg) {
+      sg = txt(this, x, y, text, { pixel: true, size: 7, color: CSS.cream, origin: [0.5, 0.5] }).setAngle(-90).setDepth(0.5).setStroke('#3a2a1e', 3);
+      this.signs.set(key, sg);
+    }
+    this.usedSigns.add(key);
+    sg.setPosition(x, y);
   }
 
   private label(key: string, s: string, x: number, y: number, color = CSS.cream, size = 7): void {

@@ -18,7 +18,7 @@
     "blue"
   ],
   "effects": {
-    "nerves": -20,
+    "nerves": -15,
     "time": 1,
     "stun": 0.7,
     "rage": 25

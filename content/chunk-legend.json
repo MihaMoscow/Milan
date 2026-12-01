@@ -1,6 +1,12 @@
 {
   "$schema": "../schemas/chunk-legend.schema.json",
-  "$comment": "What each character in a chunk means. '.' is empty. A row that starts with '=' is drawn over a zebra crossing.",
+  "$comment": "What each character in a chunk means. '.' is empty. A row that starts with '=' is drawn over a zebra crossing. Lanes: 0 shopfronts, 1 sidewalk, 2 parking, 3 road (with tram tracks).",
+  "lanes": 4,
+  "pathLanes": [
+    0,
+    1,
+    2
+  ],
   "cells": {
     "o": {
       "hazard": "coin"
@@ -24,8 +30,42 @@
       "span": 2,
       "solid": true
     },
+    "F": {
+      "hazard": "cafeTable",
+      "solid": true,
+      "lanes": [
+        0
+      ]
+    },
+    "W": {
+      "hazard": "walker",
+      "solid": true,
+      "lanes": [
+        0,
+        1
+      ]
+    },
     "A": {
       "hazard": "aznaram"
+    },
+    "R": {
+      "hazard": "rider",
+      "lanes": [
+        1,
+        3
+      ]
+    },
+    "V": {
+      "hazard": "movingCar",
+      "lanes": [
+        3
+      ]
+    },
+    "L": {
+      "hazard": "slowCar",
+      "lanes": [
+        3
+      ]
     },
     "D": {
       "hazard": "runningDog"
@@ -33,7 +73,7 @@
     "T": {
       "hazard": "tram",
       "lanes": [
-        4
+        3
       ]
     },
     "B": {

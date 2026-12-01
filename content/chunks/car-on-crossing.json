@@ -2,12 +2,12 @@
   "$schema": "../../schemas/chunk.schema.json",
   "id": "car-on-crossing",
   "difficulty": 1,
-  "weight": 3,
+  "weight": 2,
   "rows": [
-    "=.C.C.",
-    "o....",
-    ".o...",
-    "=..C.C"
+    "=.C..",
+    "o...",
+    ".o..",
+    "=C.C."
   ],
   "authors": [
     "Milano da Schivare team"

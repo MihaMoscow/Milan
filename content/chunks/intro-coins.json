@@ -4,11 +4,11 @@
   "difficulty": 0,
   "weight": 1,
   "rows": [
-    "....o",
-    "...o.",
-    "..o..",
-    ".o...",
-    "o...."
+    "...o",
+    "..o.",
+    ".o..",
+    "o...",
+    "...."
   ],
   "authors": [
     "Milano da Schivare team"

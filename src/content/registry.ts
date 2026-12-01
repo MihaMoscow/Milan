@@ -20,7 +20,7 @@ export const music: Map<string, MusicDef> = new Map(Object.values(musicFiles).ma
 export const palette: Record<string, string> = paletteFile.colors;
 export const chunks: Map<string, ChunkDef> = new Map(Object.values(chunkFiles).map((c) => [c.id, c]));
 export const legend: Record<string, LegendCell> = legendFile.cells;
-export const simContent: SimContent = { hazards, bosses, chunks, legend };
+export const simContent: SimContent = { hazards, bosses, chunks, legend, pathLanes: legendFile.pathLanes };
 
 export const levels: LevelDef[] = Object.values(levelFiles).sort((a, b) => a.order - b.order);
 

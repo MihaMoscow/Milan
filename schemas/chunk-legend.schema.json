@@ -5,6 +5,8 @@
   "type": "object",
   "additionalProperties": false,
   "required": [
+    "lanes",
+    "pathLanes",
     "cells"
   ],
   "properties": {
@@ -49,6 +51,20 @@
           }
         }
       }
+    },
+    "lanes": {
+      "type": "integer",
+      "minimum": 2,
+      "maximum": 6,
+      "description": "Number of lanes; every chunk row has this many cells."
+    },
+    "pathLanes": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "description": "Lanes that must always leave a way through (the road is optional and dangerous)."
     }
   }
 }

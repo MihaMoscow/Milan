@@ -58,10 +58,8 @@ export class Controls {
     if (Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE_PX) return;
     if (Math.abs(dx) > Math.abs(dy)) this.press(dx < 0 ? 'left' : 'right');
     else if (dy < 0) this.press('jump');
-    // One action per swipe; a new touch starts the next one. Long drags chain lane changes.
-    s.used = Math.abs(dy) >= Math.abs(dx);
-    s.x = p.worldX;
-    s.y = p.worldY;
+    // Exactly one action per swipe: lift your finger (or start a new touch) for the next one.
+    s.used = true;
   }
 
   private up(p: Phaser.Input.Pointer): void {

@@ -40,9 +40,10 @@
         "charger",
         "splash",
         "stand",
-        "coin"
+        "coin",
+        "mover"
       ],
-      "description": "mine = on the ground, jump over it; block = solid (parked cars), change lane; charger = warns, then rushes down its lane; splash = a zone that activates as you arrive; stand = run through to steal an umbrella; coin = pick it up."
+      "description": "mine = on the ground, jump over it; block = solid (parked cars), change lane; charger = warns, then rushes down its lane; splash = a zone that activates as you arrive; stand = run through to steal an umbrella; coin = pick it up. mover = moves at a constant speed (params.speed: negative = towards you, positive = same way but slower); solid."
     },
     "damageType": {
       "enum": [
@@ -119,7 +120,7 @@
     },
     "params": {
       "type": "object",
-      "description": "Behaviour tuning. charger: speed, telegraph, triggerAhead, unblastable. splash: telegraph, duration, zoneLanes, zoneH. stand: noticeChance (0-1). block: hazardLights, rotate.",
+      "description": "Behaviour tuning. charger: speed, telegraph, triggerAhead, unblastable. splash: telegraph, duration, zoneLanes, zoneH. stand: noticeChance (0-1). block: hazardLights, rotate. mover: speed, rotate, car (counts as a car crash).",
       "additionalProperties": {
         "type": "number"
       }
