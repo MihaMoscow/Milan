@@ -1,0 +1,41 @@
+{
+  "$schema": "../../schemas/hazard.schema.json",
+  "id": "movingCar",
+  "name": "hazard.movingCar.name",
+  "label": "hazard.movingCar.label",
+  "behaviour": "mover",
+  "damageType": "body",
+  "size": {
+    "w": 32,
+    "h": 50
+  },
+  "color": "#8A8D93",
+  "sprite": "car",
+  "variants": [
+    "base",
+    "white",
+    "grey",
+    "blue",
+    "black"
+  ],
+  "effects": {
+    "nerves": -15,
+    "time": 1,
+    "stun": 0.7,
+    "rage": 25
+  },
+  "params": {
+    "speed": -150,
+    "rotate": 180,
+    "car": 1
+  },
+  "lines": {
+    "onHit": [
+      "radio.traffic.1",
+      "radio.traffic.2"
+    ]
+  },
+  "authors": [
+    "Milano da Schivare team"
+  ]
+}

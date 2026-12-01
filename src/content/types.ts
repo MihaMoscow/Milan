@@ -1,6 +1,6 @@
 // Shapes of the JSON files under content/. Keep in sync with schemas/*.schema.json.
 
-export type Behaviour = 'mine' | 'block' | 'charger' | 'splash' | 'stand' | 'coin';
+export type Behaviour = 'mine' | 'block' | 'charger' | 'splash' | 'stand' | 'coin' | 'mover';
 export type DamageType = 'ground' | 'body' | 'water' | 'none';
 
 export interface Effects {
@@ -48,6 +48,8 @@ export interface LevelDef {
   secondsPerMinute: number;
   speed: { start: number; max: number; accel: number };
   ragePerSecond?: number;
+  traffic?: { hazard: string; lanes: number[]; every: [number, number]; ahead?: number }[];
+  shops?: string[];
   lanes: Lane[];
   chunks: {
     start?: string[];
@@ -133,4 +135,6 @@ export interface SimContent {
   bosses: Map<string, BossDef>;
   chunks: Map<string, ChunkDef>;
   legend: Record<string, LegendCell>;
+  /** Lanes that always leave a way through (from the chunk legend). */
+  pathLanes: number[];
 }

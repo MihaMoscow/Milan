@@ -38,7 +38,7 @@
         "poo",
         "leash"
       ],
-      "leashSpan": 3
+      "leashSpan": 2
     },
     {
       "from": 0.35,
@@ -51,7 +51,7 @@
         "leash",
         "dog"
       ],
-      "leashSpan": 4
+      "leashSpan": 3
     },
     {
       "from": 0.7,
@@ -65,7 +65,7 @@
         "poo",
         "leash"
       ],
-      "leashSpan": 5
+      "leashSpan": 4
     }
   ],
   "lines": {

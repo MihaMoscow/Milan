@@ -1,0 +1,41 @@
+{
+  "$schema": "../../schemas/hazard.schema.json",
+  "id": "walker",
+  "name": "hazard.walker.name",
+  "label": "hazard.walker.label",
+  "behaviour": "mover",
+  "damageType": "body",
+  "size": {
+    "w": 24,
+    "h": 30
+  },
+  "color": "#7A3B5C",
+  "sprite": "walker",
+  "anim": [
+    "walkA",
+    "walkB"
+  ],
+  "variants": [
+    "base",
+    "green",
+    "orange",
+    "grey"
+  ],
+  "effects": {
+    "nerves": -6,
+    "stun": 0.3,
+    "rage": 12
+  },
+  "params": {
+    "speed": 50
+  },
+  "lines": {
+    "onHit": [
+      "radio.walker.1",
+      "radio.walker.2"
+    ]
+  },
+  "authors": [
+    "Milano da Schivare team"
+  ]
+}

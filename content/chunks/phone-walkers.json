@@ -1,14 +1,14 @@
 {
   "$schema": "../../schemas/chunk.schema.json",
-  "id": "bike-lane-parking",
-  "difficulty": 2,
+  "id": "phone-walkers",
+  "difficulty": 1,
   "weight": 2,
   "rows": [
-    "...C.",
-    "..oC.",
-    "..o..",
-    "...S.",
-    "..C.."
+    ".W..",
+    "W...",
+    "..C.",
+    ".W..",
+    "...."
   ],
   "authors": [
     "Milano da Schivare team"

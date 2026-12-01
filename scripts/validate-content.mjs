@@ -110,7 +110,8 @@ const legendFile = 'content/chunk-legend.json';
 const legend = read(legendFile);
 if (!validateLegend(legend)) schemaErrors(legendFile, validateLegend);
 for (const [ch, cell] of Object.entries(legend.cells ?? {})) if (!hazards.has(cell.hazard)) err(legendFile, `"${ch}": unknown hazard "${cell.hazard}"`);
-const LANES = 5;
+const LANES = legend.lanes ?? 4;
+const PATH_LANES = new Set(legend.pathLanes ?? [...Array(LANES).keys()]);
 const chunks = new Map();
 for (const f of list('content/chunks')) {
   const c = read(f);
@@ -134,7 +135,7 @@ for (const f of list('content/chunks')) {
       for (let k = 1; k < span; k++) if (row[i + k] && row[i + k] !== '.') err(f, `row ${r}: lane ${i + k} is covered by "${ch}" and must be '.'`);
       if (cell.solid) for (let k = 0; k < span; k++) solid.add(i + k);
     }
-    free.push(new Set([...Array(LANES).keys()].filter((l) => !solid.has(l))));
+    free.push(new Set([...Array(LANES).keys()].filter((l) => PATH_LANES.has(l) && !solid.has(l))));
   });
   // There must be a way through: from the nearest row to the farthest, moving at most one lane per row.
   if (free.length === c.rows.length) {
@@ -144,7 +145,7 @@ for (const f of list('content/chunks')) {
       for (const l of reach) for (const n of [l - 1, l, l + 1]) if (free[r].has(n)) next.add(n);
       reach = next;
     }
-    if (!reach.size) err(f, 'there is no way through this chunk (moving at most one lane per row)');
+    if (!reach.size) err(f, 'there is no way through this chunk on the sidewalk/parking lanes (moving at most one lane per row)');
   }
 }
 
@@ -165,6 +166,11 @@ for (const f of list('content/levels')) {
   for (const id of [...(lv.chunks.start ?? []), ...(Array.isArray(lv.chunks.pool) ? lv.chunks.pool : [])]) if (!chunks.has(id)) err(f, `unknown chunk "${id}"`);
   if (lv.chunks.gapRows[1] < lv.chunks.gapRows[0]) err(f, 'chunks.gapRows[1] must be >= gapRows[0]');
   if (lv.speed.max < lv.speed.start) err(f, 'speed.max must be >= speed.start');
+  for (const tr of lv.traffic ?? []) {
+    if (!hazards.has(tr.hazard)) err(f, `unknown traffic hazard "${tr.hazard}"`);
+    for (const l of tr.lanes) if (l >= LANES) err(f, `traffic lane ${l} does not exist`);
+    if (tr.every[1] < tr.every[0]) err(f, `traffic ${tr.hazard}: every[1] must be >= every[0]`);
+  }
   for (const fl of lv.chunks.fillers ?? []) {
     if (!hazards.has(fl.hazard)) err(f, `unknown filler hazard "${fl.hazard}"`);
     if (fl.lane >= LANES) err(f, `filler lane ${fl.lane} does not exist`);

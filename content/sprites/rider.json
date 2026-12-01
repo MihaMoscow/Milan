@@ -1,0 +1,55 @@
+{
+  "$schema": "../../schemas/sprite.schema.json",
+  "id": "rider",
+  "description": "A delivery rider coming the wrong way, generic box (no brands). Seen from the front.",
+  "scale": 2,
+  "frames": {
+    "ride1": [
+      "...GGGGGGGG...",
+      "...GyyyyyyG...",
+      "...GGGGGGGG...",
+      "...GGGGGGGG...",
+      ".....KKKK.....",
+      "....KKKKKK....",
+      "....ssssss....",
+      "....sKssKs....",
+      "....ssssss....",
+      "...nnnnnnnn...",
+      "gggggggggggggg",
+      "..snnnnnnnns..",
+      "...nnnnnnnn...",
+      "...nnn..nnn...",
+      "...dd.kk.dd...",
+      "...dd.kk.dd...",
+      "......kk......",
+      "......kk......",
+      ".....yyyy.....",
+      "......kk......"
+    ],
+    "ride2": [
+      "...GGGGGGGG...",
+      "...GyyyyyyG...",
+      "...GGGGGGGG...",
+      "...GGGGGGGG...",
+      ".....KKKK.....",
+      "....KKKKKK....",
+      "....ssssss....",
+      "....sKssKs....",
+      "....ssssss....",
+      "...nnnnnnnn...",
+      "gggggggggggggg",
+      "..snnnnnnnns..",
+      "...nnnnnnnn...",
+      "...nnn..nnn...",
+      "...dd.kk.dd...",
+      "...dd.kk.dd...",
+      "......kk......",
+      "......kk......",
+      ".....wwww.....",
+      "......kk......"
+    ]
+  },
+  "authors": [
+    "Milano da Schivare team"
+  ]
+}

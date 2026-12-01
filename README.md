@@ -23,8 +23,8 @@ desktop (arrow keys).
 ## How to play
 
 - You run by yourself, and faster and faster. **Swipe left/right** to change lane, **swipe up** to jump.
-- Five lanes: shopfronts, sidewalk, parking, bike lane and tram tracks. Cars are parked everywhere (sidewalk, crosswalks, double-parked). You can't jump a car.
-- The tram tracks are empty and full of coins... until the bell rings.
+- Four lanes in a narrow street: shopfronts, sidewalk, parking and the road with tram tracks. Cars are parked everywhere (sidewalk, crosswalks, double-parked). You can't jump a car.
+- The road has coins, oncoming cars, wrong-way riders and the tram. The sidewalk has people staring at their phones and aznaram.
 - Everything that annoys you fills the **rage meter**. When it's full, tap **LAMENTELA**: *"MA VA' A LAVORARE!"* clears the street ahead. The tram does not care.
 - Run through a bar's umbrella stand to steal an umbrella; it blocks the next mop bucket. Karma remembers.
 - Step in poo with your **left** foot: it brings luck.

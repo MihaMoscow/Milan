@@ -4,7 +4,7 @@
  * No Phaser, no DOM, no Math.random, no clock: it advances in fixed steps from
  * (level, content, seed, inputs) only. Renderers read its state; they never change it.
  *
- * Coordinates: lanes 0..N-1 from the shopfronts (left) to the tram tracks (right);
+ * Coordinates: lanes 0..N-1 from the shopfronts (left) to the road with tram tracks (right);
  *              x = pixels across the screen (0..390);
  *              d = distance run from home in pixels (grows towards the office).
  */
@@ -18,8 +18,9 @@ export const PLAYER_H = 30;
 /** Ground hazards only touch your feet. */
 export const FEET_H = 8;
 export const STEP_LENGTH = 26;
-export const STREET_X0 = 20;
-export const STREET_W = 370;
+/** A narrow street: buildings take the edges of the screen on both sides. */
+export const STREET_X0 = 45;
+export const STREET_W = 300;
 export const JUMP_TIME = 0.6;
 export const LANE_SWITCH_TIME = 0.13;
 export const RAGE_MAX = 100;
@@ -130,6 +131,7 @@ export class World implements RaceHost {
   private qi = 0;
   private nextId = 1;
   private nextIdle = Infinity;
+  private trafficNext: number[] = [];
 
   constructor(
     readonly level: LevelDef,
@@ -152,6 +154,7 @@ export class World implements RaceHost {
     }
     this.narrate(level.narration?.start);
     this.scheduleIdle(6);
+    this.trafficNext = (level.traffic ?? []).map((tr) => 2 + this.rng.range(tr.every[0], tr.every[1]));
   }
 
   // ---------- geometry & derived state ----------
@@ -219,6 +222,7 @@ export class World implements RaceHost {
     this.movePlayer();
     this.updateRace();
     this.updateIdle();
+    this.updateTraffic();
     this.activateSpawns();
     for (const e of this.entities) this.updateEntity(e);
     this.entities = this.entities.filter((e) => e.d > this.player.d - DESPAWN_BEHIND && e.d < this.player.d + 2000 && e.x > -150 && e.x < 540);
@@ -383,6 +387,11 @@ export class World implements RaceHost {
           e.state = 'deflected';
           e.vd = 560;
           break;
+        case 'mover':
+          e.state = 'deflected';
+          e.vx = (e.x >= p.x ? 1 : -1) * 300;
+          e.vd = (e.def.params?.speed ?? 0) + 200;
+          break;
         case 'charger':
           e.state = 'deflected';
           e.vx = (e.x >= p.x ? 1 : -1) * 420;
@@ -402,6 +411,41 @@ export class World implements RaceHost {
   }
 
   // ---------- entities ----------
+
+  /** Is a solid thing (car, table, person) in `lane` near distance d? */
+  private occupied(lane: number, d: number, range: number): boolean {
+    return this.entities.some((e) => e.state !== 'done' && e.state !== 'deflected' && e.lane <= lane && lane < e.lane + e.span &&
+      Math.abs(e.d - d) < range && (e.def.behaviour === 'block' || e.def.behaviour === 'mover' || e.def.behaviour === 'charger'));
+  }
+
+  /** Oncoming cars, riders, people on phones and aznaram keep turning up on their own timers. */
+  private updateTraffic(): void {
+    const traffic = this.level.traffic;
+    if (!traffic || this.race || this.player.d < 500) return;
+    const endD = this.level.length - 400;
+    const stop = this.raceStopD;
+    traffic.forEach((tr, i) => {
+      if (this.time < this.trafficNext[i]) return;
+      this.trafficNext[i] = this.time + this.rng.range(tr.every[0], tr.every[1]);
+      const def = this.hazards.get(tr.hazard);
+      if (!def) return;
+      const lane = tr.lanes[Math.floor(this.rng.range(0, tr.lanes.length - 0.001))];
+      if (def.behaviour === 'charger') {
+        if (this.entities.some((e) => e.def.behaviour === 'charger' && (e.state === 'telegraph' || e.state === 'active'))) return;
+        const d = this.player.d + (def.params?.triggerAhead ?? 600) + 1;
+        if (d < endD && !(stop !== null && d > this.level.boss!.at - 300 && d < stop)) this.addEntity(def, lane, d);
+        return;
+      }
+      const d = this.player.d + (tr.ahead ?? 700);
+      if (d > endD || (stop !== null && d > this.level.boss!.at - 300 && d < stop + 300)) return;
+      if (this.occupied(lane, d, 140)) return;
+      if (this.entities.some((e) => e.def.behaviour === 'charger' && e.lane === lane && (e.state === 'telegraph' || e.state === 'active'))) return;
+      // Never wall off the sidewalk: leave at least one path lane free around it.
+      const path = this.content.pathLanes;
+      if (path.includes(lane) && path.filter((l) => l !== lane && this.occupied(l, d, 170)).length >= path.length - 1) return;
+      this.addEntity(def, lane, d);
+    });
+  }
 
   private overlaps(e: Entity, w?: number, h = e.def.size.h, cx = e.x, cd = e.d): boolean {
     const p = this.player;
@@ -456,6 +500,23 @@ export class World implements RaceHost {
           this.applyEffects(e.def.effects);
           this.emit('crash', e.id);
           if (this.rng.chance(0.4)) this.narrate(e.def.lines?.onHit);
+        }
+        break;
+
+      case 'mover':
+        if (e.state === 'deflected') {
+          e.x += e.vx * DT;
+          e.d += e.vd * DT;
+        } else {
+          e.d += (prm.speed ?? 0) * DT;
+          if (!e.hit && this.overlaps(e)) {
+            e.hit = true;
+            if (prm.car) this.stats.crashes++;
+            else this.stats.hits++;
+            this.applyEffects(e.def.effects);
+            this.emit(prm.car ? 'crash' : 'hit', e.id);
+            if (this.rng.chance(0.5)) this.narrate(e.def.lines?.onHit);
+          }
         }
         break;
 

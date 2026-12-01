@@ -268,6 +268,55 @@
       "minimum": 0,
       "maximum": 50,
       "description": "Milan annoys you constantly: the rage meter fills this much per second just from running."
+    },
+    "traffic": {
+      "type": "array",
+      "description": "Things that keep turning up on a timer: oncoming cars, riders, people on phones, aznaram.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "hazard",
+          "lanes",
+          "every"
+        ],
+        "properties": {
+          "hazard": {
+            "type": "string"
+          },
+          "lanes": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "every": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "type": "number",
+              "minimum": 0.5
+            },
+            "description": "Seconds between spawns [min, max]."
+          },
+          "ahead": {
+            "type": "number",
+            "minimum": 200,
+            "description": "How far ahead it appears (px). Chargers use their own triggerAhead."
+          }
+        }
+      }
+    },
+    "shops": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "maxLength": 14
+      },
+      "description": "Shop signs painted on the buildings, in order."
     }
   }
 }

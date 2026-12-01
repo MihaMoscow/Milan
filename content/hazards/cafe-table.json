@@ -1,0 +1,27 @@
+{
+  "$schema": "../../schemas/hazard.schema.json",
+  "id": "cafeTable",
+  "name": "hazard.cafeTable.name",
+  "label": "hazard.cafeTable.label",
+  "behaviour": "block",
+  "damageType": "body",
+  "size": {
+    "w": 32,
+    "h": 24
+  },
+  "color": "#F3EFE6",
+  "sprite": "cafeTable",
+  "effects": {
+    "nerves": -10,
+    "stun": 0.4,
+    "rage": 15
+  },
+  "lines": {
+    "onHit": [
+      "radio.cafe.1"
+    ]
+  },
+  "authors": [
+    "Milano da Schivare team"
+  ]
+}

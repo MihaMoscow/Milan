@@ -1,0 +1,35 @@
+{
+  "$schema": "../../schemas/hazard.schema.json",
+  "id": "rider",
+  "name": "hazard.rider.name",
+  "label": "hazard.rider.label",
+  "behaviour": "mover",
+  "damageType": "body",
+  "size": {
+    "w": 26,
+    "h": 40
+  },
+  "color": "#5A5D65",
+  "sprite": "rider",
+  "anim": [
+    "ride1",
+    "ride2"
+  ],
+  "effects": {
+    "nerves": -15,
+    "stun": 0.5,
+    "rage": 20
+  },
+  "params": {
+    "speed": -130
+  },
+  "lines": {
+    "onHit": [
+      "radio.rider.1",
+      "radio.rider.2"
+    ]
+  },
+  "authors": [
+    "Milano da Schivare team"
+  ]
+}

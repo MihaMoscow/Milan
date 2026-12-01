@@ -36,15 +36,21 @@ aimless. The game is now a **lane runner**: you run by yourself, and faster
 over time (170 → 290 px/s), and you only decide which lane to be in and when
 to jump.
 
-**Five lanes**, each with its own trouble:
+**Four lanes in a narrow street**, with buildings on both sides (it should feel
+cramped, like the real thing):
 
 | Lane | Trouble |
 |---|---|
-| Shopfronts | mop buckets from doorways, umbrella stands to steal from |
-| Sidewalk | poo, cars parked on the sidewalk, aznaram |
-| Parking | full of parked cars, double-parked SUVs ("2 MINUTI!"), cars parked sideways across two lanes |
-| Bike lane | aznaram, more parked cars |
-| Tram tracks | empty and full of coins... until the bell rings and the tram comes |
+| Shopfronts | mop buckets from doorways, umbrella stands, café tables, people on their phones |
+| Sidewalk | poo, cars parked on the sidewalk, people on their phones, wrong-way riders, aznaram |
+| Parking | full of parked cars, double-parked SUVs ("2 MINUTI!"), cars parked across two lanes |
+| Road + tram tracks | oncoming cars, slow cars to overtake, wrong-way riders, the tram, and coins |
+
+There's no bike lane: in Milan it's a rare find (playtest feedback). The road is
+optional and dangerous; chunks only guarantee a way through the first three lanes.
+
+**Traffic timers** keep the street alive: oncoming cars every 1.5–3 s, riders,
+people on their phones and aznaram every 6–10 s, independent of chunks.
 
 | Input (touch) | Keyboard | Action |
 |---|---|---|
@@ -88,7 +94,7 @@ Bars have umbrella stands on the shopfront lane. Run through one to steal an umb
 | Hazard | Behaviour | Warning | Defence | Twist |
 |---|---|---|---|---|
 | Cacca di cane ✅ | `mine` | stink lines | jump / change lane | left foot = luck |
-| Parked car ✅ | `block` | — | change lane (can't jump) | everywhere: sidewalk, crosswalks, bike lane |
+| Parked car ✅ | `block` | — | change lane (can't jump) | everywhere: sidewalk, crosswalks, parking |
 | Double-parked SUV ✅ | `block` | hazard lights | change lane | "2 MINUTI!" |
 | Car parked sideways ✅ | `block`, 2 lanes | — | change lane | blocks two lanes |
 | **Aznaram** in monopattino ✅ | `charger` | flashing red lane + bass thumps | change lane / complain | — |
@@ -99,7 +105,10 @@ Bars have umbrella stands on the shopfront lane. Run through one to steal an umb
 | Coins ✅ | `coin` | — | — | towards the rent |
 | Car door opening | block that appears | door ajar | change lane | M3 |
 | Cane che piscia | splash variant | dog stops at a lamppost | change lane | "Tranquillo, non fa niente!" (M3) |
-| Rider contromano | charger in bike lane | bell | change lane | smiles; you can't even be angry (M3) |
+| Rider contromano ✅ | `mover` (sidewalk or road) | — | change lane | smiles; you can't even be angry |
+| Pedone col telefono ✅ | `mover`, slow | — | overtake | stops dead for a voice note |
+| Oncoming / slow cars ✅ | `mover` (road) | headlights | change lane | — |
+| Tavolino del bar ✅ | `block` (shopfronts) | — | change lane | the spritz has right of way |
 | Cantiere eterno | moving blocks | "Fine lavori: 2019" | — | M3 |
 
 ✅ = playable in M1.
@@ -210,6 +219,7 @@ See [CONTRIBUTING.md](../CONTRIBUTING.md) and [CONTENT_GUIDE.md](CONTENT_GUIDE.m
 | M1 | Grey-box prototype: scrolling street, floating joystick + hop, 3 meters, poo / aznaram / bucket, umbrella theft + karma, stare, complain, bilingual UI, daily seed, game over. Data-driven content, deterministic sim, tests, CI | ✅ |
 | M2 | Vertical slice: Monday/NoLo with pixel art (text sprites), chiptune sound + music, idle narrator lines, Sciura boss fight, `?start=` test URL | ✅ |
 | M2.5 | Lane-runner rework after the playtest: 5 lanes incl. tram tracks, swipes + one rage button, parked cars everywhere, coins, chunk-built streets with path validation, Sciura tram race | ✅ |
-| M3 | Remaining days, more hazards (car doors opening, riders, peeing dogs), power-ups, week map, final boss | next |
+| M2.6 | Playtest 2: 4 lanes in a narrow street (no bike lane), road traffic (oncoming/slow cars, riders), people on phones, café tables, aznaram on a timer, shop signs, buildings on both sides, one action per swipe | ✅ |
+| M3 | Remaining days, more hazards (car doors opening, peeing dogs), power-ups, week map, final boss | next |
 | M4 | Share card, pass-the-phone, ghosts, credits screen, left-handed mode, balancing, PWA, adaptive aspect ratio (less letterboxing on short phones) | |
 | M5 | Launch (itch.io + GitHub Pages), daily leaderboard, social push | |

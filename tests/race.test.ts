@@ -4,7 +4,7 @@ import { getLevel, simContent } from '../src/content/registry';
 import { run, testWorld } from './helpers';
 
 const raceLevel = (seed = 1) =>
-  testWorld(['.....'], { level: { boss: { id: 'sciura', at: 600 }, length: 5000, deadlineClock: 600, speed: { start: 200, max: 260, accel: 2 } }, seed });
+  testWorld(['....'], { level: { boss: { id: 'sciura', at: 600 }, length: 5000, deadlineClock: 600, speed: { start: 200, max: 260, accel: 2 } }, seed });
 
 /** A competent human: dodges what's in its lane, keeps away from her, complains when it can. */
 function smart(w: World): InputFrame {
@@ -19,7 +19,7 @@ function smart(w: World): InputFrame {
   if (jumpable) return { jump: true };
   if (w.rage >= RAGE_MAX && r && Math.abs(r.d - p.d) < 400) return { rage: true };
   if (sciuraIn(p.lane) || danger(p.lane, 40, 220)) {
-    const safe = (l: number) => l >= 0 && l <= 3 && !sciuraIn(l) && !danger(l, -20, 220);
+    const safe = (l: number) => l >= 0 && l <= 2 && !sciuraIn(l) && !danger(l, -20, 220);
     if (safe(p.lane - 1)) return { left: true };
     if (safe(p.lane + 1)) return { right: true };
   }

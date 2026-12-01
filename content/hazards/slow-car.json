@@ -1,0 +1,37 @@
+{
+  "$schema": "../../schemas/hazard.schema.json",
+  "id": "slowCar",
+  "name": "hazard.slowCar.name",
+  "label": "hazard.slowCar.label",
+  "behaviour": "mover",
+  "damageType": "body",
+  "size": {
+    "w": 32,
+    "h": 50
+  },
+  "color": "#8A8D93",
+  "sprite": "car",
+  "variants": [
+    "white",
+    "grey",
+    "base"
+  ],
+  "effects": {
+    "nerves": -15,
+    "time": 1,
+    "stun": 0.7,
+    "rage": 25
+  },
+  "params": {
+    "speed": 90,
+    "car": 1
+  },
+  "lines": {
+    "onHit": [
+      "radio.traffic.3"
+    ]
+  },
+  "authors": [
+    "Milano da Schivare team"
+  ]
+}

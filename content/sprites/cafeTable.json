@@ -1,0 +1,25 @@
+{
+  "$schema": "../../schemas/sprite.schema.json",
+  "id": "cafeTable",
+  "description": "A bar's caf\u00e9 table and chairs, set out on the sidewalk.",
+  "scale": 2,
+  "frames": {
+    "idle": [
+      "......LLLL......",
+      "......llll......",
+      "...kkkkkkkkkk...",
+      "...kcccccccck...",
+      "Ll.kccoccccck.lL",
+      "Ll.kcccccccck.lL",
+      "Ll.kcccccocck.lL",
+      "Ll.kcccccccck.lL",
+      "...kcccccccck...",
+      "...kkkkkkkkkk...",
+      "......llll......",
+      "......LLLL......"
+    ]
+  },
+  "authors": [
+    "Milano da Schivare team"
+  ]
+}

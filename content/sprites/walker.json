@@ -1,0 +1,60 @@
+{
+  "$schema": "../../schemas/sprite.schema.json",
+  "id": "walker",
+  "description": "Someone walking slowly while staring at their phone. Seen from behind.",
+  "scale": 2,
+  "frames": {
+    "walkA": [
+      "....hhhh....",
+      "...hhhhhh...",
+      "...hhhhhh...",
+      "...ShhhhS...",
+      ".....SS.....",
+      "..vvvvvvvv..",
+      ".vvvvvvvvvv.",
+      ".vvvvvvvvvv.",
+      ".svvvvvvvvs.",
+      "..vvvvvvvv..",
+      "..vvvvvvvv..",
+      "..dddddddd..",
+      "..ddd..ddd..",
+      "..ddd..ddd..",
+      "..kkk..ddd..",
+      ".......kkk.."
+    ],
+    "walkB": [
+      "....hhhh....",
+      "...hhhhhh...",
+      "...hhhhhh...",
+      "...ShhhhS...",
+      ".....SS.....",
+      "..vvvvvvvv..",
+      ".vvvvvvvvvv.",
+      ".vvvvvvvvvv.",
+      ".svvvvvvvvs.",
+      "..vvvvvvvv..",
+      "..vvvvvvvv..",
+      "..dddddddd..",
+      "..ddd..ddd..",
+      "..ddd..ddd..",
+      "..ddd..kkk..",
+      "..kkk......."
+    ]
+  },
+  "variants": {
+    "green": {
+      "v": "#2E7D5B"
+    },
+    "orange": {
+      "v": "#F26B1D",
+      "h": "#E8D07A"
+    },
+    "grey": {
+      "v": "#5A5D65",
+      "h": "#141414"
+    }
+  },
+  "authors": [
+    "Milano da Schivare team"
+  ]
+}

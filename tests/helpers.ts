@@ -2,7 +2,7 @@ import type { ChunkDef, HazardDef, LevelDef, SimContent } from '../src/content/t
 import { simContent } from '../src/content/registry';
 import { World, type InputFrame } from '../src/sim/world';
 
-const EMPTY: ChunkDef = { id: 'empty', difficulty: 1, rows: ['.....'], authors: ['test'] };
+const EMPTY: ChunkDef = { id: 'empty', difficulty: 1, rows: ['....'], authors: ['test'] };
 
 /** A level whose street is exactly `rows` (first row = farthest) and then nothing. */
 export function testWorld(
@@ -24,7 +24,7 @@ export function testWorld(
     id: 'test', order: 99, day: 'level.mon-nolo.day', zone: 'level.mon-nolo.zone',
     length: 4000, startClock: 510, deadlineClock: 540, secondsPerMinute: 3.5,
     speed: { start: 170, max: 170, accel: 0 },
-    lanes: [{ id: 'shops', color: '#000000' }, { id: 'sidewalk', color: '#000000' }, { id: 'parking', color: '#000000' }, { id: 'bike', color: '#000000' }, { id: 'tram', color: '#000000' }],
+    lanes: [{ id: 'shops', color: '#000000' }, { id: 'sidewalk', color: '#000000' }, { id: 'parking', color: '#000000' }, { id: 'road', color: '#000000' }],
     chunks: { start: ['test'], pool: ['empty'], rowSpacing: 70, gapRows: [0, 0] },
     authors: ['test'],
     ...opts.level,

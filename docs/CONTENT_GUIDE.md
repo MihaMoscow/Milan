@@ -52,6 +52,7 @@ A hazard = a **behaviour** (how it moves and hurts) + numbers + text.
 | `splash` | A zone in its lane that activates as you arrive | `telegraph`, `duration`, `zoneLanes`, `zoneH` |
 | `stand` | Run through it to steal an umbrella | `noticeChance` (0–1) |
 | `coin` | One euro. Pick it up | — |
+| `mover` | Moves by itself at a constant speed: oncoming cars, riders, people on phones. Solid | `speed` (negative = towards you, positive = same way but slower), `rotate`, `car` |
 
 `damageType`: `ground` (jumping avoids it), `water` (a stolen umbrella blocks it),
 `body` (only changing lane helps), `none`.
@@ -107,17 +108,19 @@ nearest, just like on screen.
 }
 ```
 
-Lanes, left to right: **shopfronts · sidewalk · parking · bike lane · tram tracks**.
-Characters (from [`content/chunk-legend.json`](../content/chunk-legend.json)):
+Lanes, left to right: **shopfronts · sidewalk · parking · road (with tram tracks)**.
+The road is optional and dangerous, so only the first three lanes must leave a
+way through. Characters (from [`content/chunk-legend.json`](../content/chunk-legend.json)):
 
 | | | | |
 |---|---|---|---|
 | `.` empty | `o` coin | `C` parked car | `S` double-parked SUV |
-| `X` car parked across 2 lanes | `P` poo | `K` dumped e-scooter | `A` aznaram |
-| `D` running dog | `T` tram (tram lane only) | `B` mop bucket (shopfronts only) | `U` umbrella stand (shopfronts only) |
+| `X` car parked across 2 lanes | `F` café table (shopfronts) | `W` person on their phone (sidewalks) | `P` poo |
+| `K` dumped e-scooter | `A` aznaram | `R` wrong-way rider (sidewalk or road) | `V` oncoming car (road) |
+| `L` slow car (road) | `D` running dog | `T` tram (road) | `B` mop bucket / `U` umbrella stand (shopfronts) |
 
-Start a row with `=` to put it on a **zebra crossing** (then the row has 6
-characters: `=` plus 5 lanes). Cars on zebra crossings are encouraged.
+Start a row with `=` to put it on a **zebra crossing** (then the row has 5
+characters: `=` plus 4 lanes). Cars on zebra crossings are encouraged.
 
 `difficulty` 0–3: harder chunks start appearing further along the walk.
 `weight`: how often it's picked. `npm run validate` checks that **every chunk
@@ -133,6 +136,10 @@ build a wall.
 - `chunks.fillers`: things sprinkled into the gaps between chunks, like parked
   cars filling the parking lane or coins on the tram tracks.
 - `ragePerSecond`: Milan annoys you constantly; the meter fills by itself.
+- `traffic`: things that keep turning up on a timer, e.g.
+  `{ "hazard": "movingCar", "lanes": [3], "every": [1.4, 3.0], "ahead": 760 }`.
+  The game never lets traffic wall off the sidewalk.
+- `shops`: the shop signs painted on the buildings (BAR, TABACCHI, POKE…).
 - `boss`: `{ "id": "sciura", "at": 7600 }` starts the tram race there.
 
 To test a spot in a level without running there, add `?start=<distance>` to
